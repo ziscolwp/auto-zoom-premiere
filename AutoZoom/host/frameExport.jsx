@@ -8,7 +8,7 @@ AZ.api.exportFrame = function () {
   var seq = app.project.activeSequence;
   if (!seq) throw new Error("Open a sequence first.");
 
-  var path = Folder.temp.fsName + "/az_frame_" + new Date().getTime() + ".png";
+  var path = Folder.temp.fsName + AZ.SEP + "az_frame_" + new Date().getTime() + ".png";
 
   if (typeof seq.exportFramePNG === "function") {
     seq.exportFramePNG(seq.getPlayerPosition(), path);
