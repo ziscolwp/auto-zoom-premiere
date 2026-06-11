@@ -1,7 +1,26 @@
 # Auto Zoom — Premiere Pro panel
 
 One-click preset zooms (in / out / static) on an auto-trimmed adjustment layer,
-with a click-to-place zoom anchor. Premiere Pro 2025, macOS.
+with a click-to-place zoom anchor. Premiere Pro 2025, macOS and Windows.
+
+## Distribution
+
+    ./scripts/build-dist.sh
+
+produces `dist/` with three artifacts (version from
+`ExtensionBundleVersion` in `AutoZoom/CSXS/manifest.xml`):
+
+- `AutoZoom-<version>-mac.zip` — extension + double-clickable
+  `Install Auto Zoom.command` + `INSTALL.md`. Send this to Mac editors.
+- `AutoZoom-<version>-win.zip` — extension + `Install Auto Zoom.bat` +
+  `INSTALL.md`. Send this to Windows editors.
+- `AutoZoom-<version>.zxp` — self-signed ZXP for people who already use a
+  ZXP installer (e.g. aescripts "ZXP/UXP Installer"). Optional; the zips
+  are the recommended path — a 2024 Adobe issue can blank self-signed ZXP
+  panels unless PlayerDebugMode is set, which the zip installers set anyway.
+
+ZXP signing uses Adobe's `ZXPSignCmd` (auto-downloaded to `tools/` on first
+build) with a throwaway self-signed certificate regenerated per build.
 
 ## Install (development)
 
