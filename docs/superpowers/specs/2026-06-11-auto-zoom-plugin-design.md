@@ -65,9 +65,6 @@ AutoZoom/                        ← CEP extension root
 │   ├── adjustmentLayer.jsx      ← find/import AL project item, insert + trim
 │   ├── transform.jsx            ← apply Transform (QE), anchor/position, keyframes
 │   └── frameExport.jsx          ← export frame PNG at a given time to temp dir
-└── assets/
-    └── adjustment-layers/       ← bundled .prproj files (1920×1080, 3840×2160,
-                                    1080×1920) each containing one AL item
 ```
 
 Panel ↔ host communication: `CSInterface.evalScript("AZ.fn(jsonArgs)", callback)`.
@@ -79,7 +76,7 @@ Each file stays under 400 lines (per code discipline rules).
 
 ## Workflow / data flow
 
-1. **Selection read.** On panel focus and on a Refresh button, the panel calls
+1. **Selection read.** On panel load and via a Refresh button, the panel calls
    `AZ.getSelectionInfo()` → returns selected clip count, span start/end (ticks and
    timecode), sequence frame size, and the video track list `[{index, name}]`.
    The track dropdown and the "N clips · span" status line update from this.
@@ -99,24 +96,26 @@ Each file stays under 400 lines (per code discipline rules).
    `AZ.applyZoom({ trackIndex, type, scale, anchor, spanStart, spanEnd })`:
    1. Re-validate selection and span (fail if the timeline changed since read).
    2. Check the target track is empty for `[spanStart, spanEnd)`; error if occupied.
-   3. Find AL project item: bin search for item named `ZOOM-AL`. If absent, import
-      the bundled `.prproj` matching the sequence resolution (closest match if no
-      exact), rename the imported item `ZOOM-AL`.
+   3. Find AL project item: recursive bin search for item named `ZOOM-AL`. If
+      absent, feature-detect `qe.project.newAdjustmentLayer` and use it (renaming
+      the created item to `ZOOM-AL`). If that API is unavailable, fail with
+      one-time setup instructions: File → New → Adjustment Layer, rename it
+      `ZOOM-AL`. Premiere sizes a new AL to the active sequence automatically.
+      (Mixed-resolution projects: one AL per resolution is a documented
+      limitation for v1.)
    4. `track.overwriteClip(alItem, spanStart)`, then set the new trackItem's
       `end` to `spanEnd` (trim to span).
-   5. If AL dimensions ≠ sequence dimensions, set the clip's intrinsic Motion →
-      Scale to `sequenceWidth / alWidth × 100` so it covers the frame.
-   6. Apply **Transform** via QE DOM (`qe.project.getVideoEffectByName("Transform")`,
+   5. Apply **Transform** via QE DOM (`qe.project.getVideoEffectByName("Transform")`,
       `qeClip.addVideoEffect(...)`).
-   7. Set Transform **Anchor Point** and **Position** both to
+   6. Set Transform **Anchor Point** and **Position** both to
       `(anchor.x × seqWidth, anchor.y × seqHeight)` — with anchor == position the
       image scales around that exact screen point with no shift.
-   8. Scale property:
+   7. Scale property:
       - zoom in: `setTimeVarying(true)`; key at layer start = 100, key at layer
         end = preset scale; linear interpolation.
       - zoom out: same, reversed values.
       - static: `setTimeVarying(false)`; value = preset scale.
-   9. Return success summary; panel flashes confirmation.
+   8. Return success summary; panel flashes confirmation.
 
 ## Zoom math
 
@@ -137,7 +136,7 @@ banner. Specific cases:
 | No active sequence | "Open a sequence first." |
 | Nothing selected | "Select at least one clip in the timeline." |
 | Target track occupied in span | "Track V<n> already has a clip there — pick another track." (never overwrite) |
-| AL import fails | "Couldn't create the adjustment layer. Create one named ZOOM-AL in your project bin and retry." |
+| AL missing and auto-create unavailable | "One-time setup: File → New → Adjustment Layer, rename it ZOOM-AL, then retry." |
 | Transform effect not found | "Transform effect unavailable in this Premiere install." |
 | Frame export fails | Anchor picker shows placeholder; zoom still applies with the locked/default anchor. |
 
@@ -161,7 +160,7 @@ Manual checklist against a real project (no automated harness exists for CEP):
 - [ ] Zoom in 120: scale 100→120 linear; zoom out: 120→100; static: 120, no keys.
 - [ ] Anchor: click placement, both snaps, persists across panel + Premiere restart.
 - [ ] Zoom visually centers on the marked point (face test).
-- [ ] 1080p and 4K sequences (AL auto-scale path).
+- [ ] 1080p and 4K sequences (separate ZOOM-AL per resolution).
 - [ ] Occupied track → clean error, timeline untouched.
 - [ ] No selection / no sequence → clean errors.
 - [ ] Preset add/remove persists.
@@ -174,4 +173,6 @@ preset store) lives in plain JS modules and gets lightweight node-based tests.
 - Track choice: manual dropdown (user decision).
 - Keyframe interpolation: linear (user decision).
 - Multi-clip spans: supported (user decision).
-- AL creation: bin item named `ZOOM-AL`, auto-imported from bundled .prproj.
+- AL creation: bin item named `ZOOM-AL`; auto-created via QE where available,
+  one-time manual creation otherwise (bundled .prproj rejected — binary format,
+  can't be generated reliably).
