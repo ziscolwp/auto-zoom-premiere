@@ -21,9 +21,31 @@ AZ.findProperty = function (component, displayName) {
   return null;
 };
 
+// Property display names differ between builds (e.g. "Scale" vs
+// "Scale Height"). Try candidates in order.
+AZ.findPropertyAny = function (component, names) {
+  for (var i = 0; i < names.length; i++) {
+    var p = AZ.findProperty(component, names[i]);
+    if (p) return p;
+  }
+  return null;
+};
+
+// Diagnostic helper: the property names a component actually exposes, so
+// missing-property errors are actionable in user reports.
+AZ.propNames = function (component) {
+  var names = [];
+  for (var i = 0; i < component.properties.numItems; i++) {
+    names.push(component.properties[i].displayName);
+  }
+  return names.join(", ");
+};
+
 // Applies the Transform effect via QE to the trackItem at startTicks on
 // videoTracks[trackIndex]. QE is only used for addVideoEffect - everything
-// else uses the vanilla DOM.
+// else uses the vanilla DOM. The target is matched by start time, never by
+// name: the occupancy check before insert guarantees the only item starting
+// inside the span is our adjustment layer.
 AZ.addTransformEffect = function (trackIndex, startTicks) {
   app.enableQE();
   var qeSeq = qe.project.getActiveSequence();
@@ -33,8 +55,9 @@ AZ.addTransformEffect = function (trackIndex, startTicks) {
   var target = null;
   for (var i = 0; i < qeTrack.numItems; i++) {
     var item = qeTrack.getItemAt(i);
-    if (item && item.name === AZ.AL_NAME &&
-        item.start && Math.abs(item.start.secs - startSecs) < 0.5) {
+    if (!item || !item.start) continue;
+    if (item.type === "Empty" || item.name === "") continue;
+    if (Math.abs(item.start.secs - startSecs) < 0.02) {
       target = item;
       break;
     }
@@ -58,15 +81,23 @@ AZ.configureTransform = function (clip, opts) {
     ? [opts.anchorX, opts.anchorY]
     : [opts.anchorX * opts.seqWidth, opts.anchorY * opts.seqHeight];
 
-  var anchorProp = AZ.findProperty(comp, "Anchor Point");
-  var positionProp = AZ.findProperty(comp, "Position");
-  if (anchorProp) anchorProp.setValue(point, true);
-  if (positionProp) positionProp.setValue(point, true);
+  // Missing properties are hard errors, never silent skips - a zoom without
+  // its anchor or scale is exactly the "applied but nothing happened" bug.
+  var anchorProp = AZ.findPropertyAny(comp, ["Anchor Point"]);
+  var positionProp = AZ.findPropertyAny(comp, ["Position"]);
+  if (!anchorProp || !positionProp) {
+    throw new Error(
+      "Transform is missing Anchor Point/Position. Properties found: " +
+      AZ.propNames(comp)
+    );
+  }
+  anchorProp.setValue(point, true);
+  positionProp.setValue(point, true);
 
   // Prefer the Uniform Scale checkbox; if the build won't set it, keyframe
-  // Scale (height) and Scale Width identically instead.
+  // the height and width scales identically instead.
   var uniformOk = false;
-  var uniformProp = AZ.findProperty(comp, "Uniform Scale");
+  var uniformProp = AZ.findPropertyAny(comp, ["Uniform Scale"]);
   if (uniformProp) {
     try {
       uniformProp.setValue(true, true);
@@ -74,13 +105,21 @@ AZ.configureTransform = function (clip, opts) {
     } catch (e) { uniformOk = false; }
   }
 
+  var scaleProp = AZ.findPropertyAny(comp, ["Scale", "Scale Height"]);
+  if (!scaleProp) {
+    throw new Error(
+      "Transform is missing a Scale property. Properties found: " +
+      AZ.propNames(comp)
+    );
+  }
+  var scaleWidthProp = AZ.findPropertyAny(comp, ["Scale Width"]);
+
   var durationSeconds =
     (Number(clip.end.ticks) - Number(clip.start.ticks)) / AZ.TICKS_PER_SECOND;
   var t0 = AZ.KEYS_USE_CLIP_TIME ? clip.inPoint.seconds : clip.start.seconds;
   var t1 = t0 + durationSeconds;
 
   function writeScale(prop) {
-    if (!prop) return;
     if (opts.type === "static") {
       prop.setValue(opts.scale, true);
       return;
@@ -94,6 +133,9 @@ AZ.configureTransform = function (clip, opts) {
     prop.setValueAtKey(t1, endValue, true);
   }
 
-  writeScale(AZ.findProperty(comp, "Scale"));
-  if (!uniformOk) writeScale(AZ.findProperty(comp, "Scale Width"));
+  writeScale(scaleProp);
+  // Width scale missing while Uniform Scale is on is normal; missing while
+  // off would zoom one axis only, but proceeding keeps the failure visible
+  // and diagnosable rather than blocking builds that hide the property.
+  if (!uniformOk && scaleWidthProp) writeScale(scaleWidthProp);
 };

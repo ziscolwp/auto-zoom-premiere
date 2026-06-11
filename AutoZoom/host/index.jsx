@@ -56,7 +56,13 @@ AZ.call = function (name, payloadStr) {
     var data = AZ.api[name](args);
     return AZ.toJson({ ok: true, data: data === undefined ? null : data });
   } catch (e) {
-    return AZ.toJson({ ok: false, error: e.message ? e.message : String(e) });
+    var msg = e.message ? e.message : String(e);
+    // Source location turns vague user reports into pinpointed bugs.
+    try {
+      if (e.fileName) msg += " (" + File(e.fileName).name + ":" + e.line + ")";
+      else if (e.line) msg += " (line " + e.line + ")";
+    } catch (ignored) {}
+    return AZ.toJson({ ok: false, error: msg });
   }
 };
 
@@ -81,6 +87,7 @@ AZ.api.applyZoom = function (args) {
   var trackIndex = Number(args.trackIndex);
 
   var inserted = AZ.insertAdjustmentLayer(trackIndex, startTicks, endTicks);
+  var insertedItem = inserted.projectItem;
 
   try {
     AZ.addTransformEffect(trackIndex, startTicks);
@@ -91,7 +98,7 @@ AZ.api.applyZoom = function (args) {
     var halfFrame = AZ.TICKS_PER_SECOND / 120;
     for (var i = 0; i < track.clips.numItems; i++) {
       var c = track.clips[i];
-      if (c.projectItem && c.projectItem.name === AZ.AL_NAME &&
+      if (AZ.clipMatchesItem(c, insertedItem) &&
           Math.abs(Number(c.start.ticks) - startTicks) < halfFrame) {
         fresh = c;
         break;
