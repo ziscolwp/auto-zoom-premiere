@@ -1,48 +1,69 @@
 // Requires index.jsx (AZ namespace) to be loaded first.
 
-AZ.AL_NAME = "ZOOM-AL";
+// An item counts as an adjustment layer by what it IS, not what it's named.
+// ProjectItem.isAdjustmentLayer() exists on modern Premiere builds; older
+// builds fall back to a name heuristic.
+AZ.isAdjustmentLayerItem = function (item) {
+  if (!item) return false;
+  if (item.type === ProjectItemType.BIN || item.type === ProjectItemType.ROOT) return false;
+  if (typeof item.isAdjustmentLayer === "function") {
+    try {
+      return item.isAdjustmentLayer();
+    } catch (e) { /* fall through to name heuristic */ }
+  }
+  var n = String(item.name).toLowerCase();
+  return n === "zoom-al" || n.indexOf("adjustment layer") !== -1;
+};
 
-AZ.findItemByName = function (bin, name) {
+AZ.findAdjustmentLayer = function (bin) {
   for (var i = 0; i < bin.children.numItems; i++) {
     var child = bin.children[i];
-    if (child.name === name) return child;
     if (child.type === ProjectItemType.BIN) {
-      var found = AZ.findItemByName(child, name);
+      var found = AZ.findAdjustmentLayer(child);
       if (found) return found;
+    } else if (AZ.isAdjustmentLayerItem(child)) {
+      return child;
     }
   }
   return null;
 };
 
-// Strategy: existing ZOOM-AL item -> QE auto-create (when the build exposes
-// it) -> error with one-time manual instructions.
+// Strategy: any adjustment layer anywhere in the project -> QE auto-create
+// (when the build exposes it) followed by a full RE-SEARCH (the created item
+// can land in any bin, in any position) -> error with setup instructions.
 AZ.getAdjustmentLayerItem = function () {
-  var existing = AZ.findItemByName(app.project.rootItem, AZ.AL_NAME);
+  var existing = AZ.findAdjustmentLayer(app.project.rootItem);
   if (existing) return existing;
 
   app.enableQE();
   if (typeof qe !== "undefined" && qe.project &&
       typeof qe.project.newAdjustmentLayer === "function") {
     try {
-      var root = app.project.rootItem;
-      var before = root.children.numItems;
       qe.project.newAdjustmentLayer();
-      if (root.children.numItems > before) {
-        var created = root.children[root.children.numItems - 1];
-        created.name = AZ.AL_NAME;
-        return created;
-      }
-    } catch (e) { /* fall through to manual instructions */ }
+    } catch (e) { /* fall through to re-search / error */ }
+    var created = AZ.findAdjustmentLayer(app.project.rootItem);
+    if (created) return created;
   }
 
   throw new Error(
-    "One-time setup: File > New > Adjustment Layer, rename the new project " +
-    "item to " + AZ.AL_NAME + ", then Apply again."
+    "No adjustment layer found in the project. Create one once " +
+    "(File > New > Adjustment Layer), then Apply again."
   );
 };
 
-// Inserts ZOOM-AL on videoTracks[trackIndex] covering [startTicks, endTicks).
-// Refuses to overwrite existing clips. Returns the inserted trackItem.
+// True when the trackItem was cut from the given project item. nodeId is the
+// stable identifier; name equality is the fallback for builds without it.
+AZ.clipMatchesItem = function (clip, projectItem) {
+  if (!clip.projectItem) return false;
+  if (clip.projectItem.nodeId && projectItem.nodeId) {
+    return clip.projectItem.nodeId === projectItem.nodeId;
+  }
+  return clip.projectItem.name === projectItem.name;
+};
+
+// Inserts the adjustment layer on videoTracks[trackIndex] covering
+// [startTicks, endTicks). Refuses to overwrite existing clips. Returns the
+// inserted trackItem.
 AZ.insertAdjustmentLayer = function (trackIndex, startTicks, endTicks) {
   var seq = app.project.activeSequence;
   var track = seq.videoTracks[trackIndex];
@@ -66,7 +87,7 @@ AZ.insertAdjustmentLayer = function (trackIndex, startTicks, endTicks) {
   var inserted = null;
   for (var j = 0; j < track.clips.numItems; j++) {
     var clip = track.clips[j];
-    if (clip.projectItem && clip.projectItem.name === AZ.AL_NAME &&
+    if (AZ.clipMatchesItem(clip, alItem) &&
         Math.abs(Number(clip.start.ticks) - startTicks) < halfFrame) {
       inserted = clip;
       break;
@@ -82,7 +103,7 @@ AZ.insertAdjustmentLayer = function (trackIndex, startTicks, endTicks) {
     inserted.remove(false, false);
     throw new Error(
       "Could not trim the adjustment layer to the selection. " +
-      "Lengthen the ZOOM-AL item's default duration and retry."
+      "Lengthen the adjustment layer item's default duration and retry."
     );
   }
   return inserted;

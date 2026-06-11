@@ -21,11 +21,11 @@ with a click-to-place zoom anchor. Premiere Pro 2025, macOS.
 
 ## One-time project setup
 
-The panel needs an adjustment layer item named `ZOOM-AL` in the project bin.
-It tries to create one automatically; if your Premiere build doesn't allow
-that, create it manually once: Project panel → File → New → Adjustment Layer →
-rename the item to `ZOOM-AL`. Premiere sizes it to the active sequence.
-Mixed-resolution projects: keep one ZOOM-AL per resolution (rename others).
+The panel needs an adjustment layer item somewhere in the project — any name,
+any bin. It tries to create one automatically; if your Premiere build doesn't
+allow that, create it manually once (File → New → Adjustment Layer). Premiere
+sizes it to the active sequence. Mixed-resolution projects: the first
+adjustment layer found is used, so keep only one that matches your sequence.
 
 ## Use
 

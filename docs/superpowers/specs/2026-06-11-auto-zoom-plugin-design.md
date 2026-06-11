@@ -96,13 +96,14 @@ Each file stays under 400 lines (per code discipline rules).
    `AZ.applyZoom({ trackIndex, type, scale, anchor, spanStart, spanEnd })`:
    1. Re-validate selection and span (fail if the timeline changed since read).
    2. Check the target track is empty for `[spanStart, spanEnd)`; error if occupied.
-   3. Find AL project item: recursive bin search for item named `ZOOM-AL`. If
-      absent, feature-detect `qe.project.newAdjustmentLayer` and use it (renaming
-      the created item to `ZOOM-AL`). If that API is unavailable, fail with
-      one-time setup instructions: File → New → Adjustment Layer, rename it
-      `ZOOM-AL`. Premiere sizes a new AL to the active sequence automatically.
-      (Mixed-resolution projects: one AL per resolution is a documented
-      limitation for v1.)
+   3. Find AL project item: recursive search for ANY adjustment layer item,
+      detected by `ProjectItem.isAdjustmentLayer()` (name heuristic fallback on
+      builds without it). If absent, feature-detect `qe.project.newAdjustmentLayer`,
+      call it, and RE-SEARCH the project (the created item can land in any bin).
+      If still none, fail with one-time setup instructions: File → New →
+      Adjustment Layer (no rename needed). Premiere sizes a new AL to the active
+      sequence automatically. (Mixed-resolution projects: first AL found wins —
+      documented limitation for v1.)
    4. `track.overwriteClip(alItem, spanStart)`, then set the new trackItem's
       `end` to `spanEnd` (trim to span).
    5. Apply **Transform** via QE DOM (`qe.project.getVideoEffectByName("Transform")`,
@@ -136,7 +137,7 @@ banner. Specific cases:
 | No active sequence | "Open a sequence first." |
 | Nothing selected | "Select at least one clip in the timeline." |
 | Target track occupied in span | "Track V<n> already has a clip there — pick another track." (never overwrite) |
-| AL missing and auto-create unavailable | "One-time setup: File → New → Adjustment Layer, rename it ZOOM-AL, then retry." |
+| AL missing and auto-create unavailable | "No adjustment layer found in the project. Create one once (File → New → Adjustment Layer), then Apply again." |
 | Transform effect not found | "Transform effect unavailable in this Premiere install." |
 | Frame export fails | Anchor picker shows placeholder; zoom still applies with the locked/default anchor. |
 
