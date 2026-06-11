@@ -5,6 +5,7 @@
 
   const anchorMath = {
     normFromClick(clickX, clickY, boxWidth, boxHeight) {
+      if (!boxWidth || !boxHeight) return null;
       return {
         x: clamp01(clickX / boxWidth),
         y: clamp01(clickY / boxHeight),

@@ -14,6 +14,11 @@ test("normFromClick clamps clicks outside the box", () => {
   assert.equal(a.y, 1);
 });
 
+test("normFromClick returns null for a zero-size box", () => {
+  assert.equal(anchorMath.normFromClick(10, 10, 0, 0), null);
+  assert.equal(anchorMath.normFromClick(10, 10, 320, 0), null);
+});
+
 test("snapCenter returns frame center", () => {
   assert.deepEqual(anchorMath.snapCenter(), { x: 0.5, y: 0.5 });
 });

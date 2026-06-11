@@ -82,6 +82,22 @@ function refreshSelection() {
 
 ui.refresh.addEventListener("click", refreshSelection);
 
+document.getElementById("btn-grab").addEventListener("click", () => {
+  const span = state.selection
+    ? {
+        spanStartTicks: state.selection.spanStartTicks,
+        spanEndTicks: state.selection.spanEndTicks,
+      }
+    : {};
+  callHost("exportFrame", span, (res) => {
+    if (!res.ok) {
+      showBanner(res.error);
+      return;
+    }
+    anchorPicker.showFrame(res.data.path);
+  });
+});
+
 loadHost(() => {
   ui.status.textContent = "Connected. Select clips and hit Refresh.";
   ui.apply.disabled = true;
