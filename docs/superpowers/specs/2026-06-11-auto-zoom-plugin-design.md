@@ -76,7 +76,9 @@ Each file stays under 400 lines (per code discipline rules).
 
 ## Workflow / data flow
 
-1. **Selection read.** On panel load and via a Refresh button, the panel calls
+1. **Selection read.** Polled continuously (800 ms, diff-gated so the UI only
+   re-renders on actual change, and never while the track dropdown is open);
+   a Refresh button remains as manual override. Each read calls
    `AZ.getSelectionInfo()` → returns selected clip count, span start/end (ticks and
    timecode), sequence frame size, and the video track list `[{index, name}]`.
    The track dropdown and the "N clips · span" status line update from this.
@@ -84,8 +86,12 @@ Each file stays under 400 lines (per code discipline rules).
    Presets are `{ id, label, scale }` stored in panel localStorage under
    `az.presets`; seeded with defaults on first run. An editor (add/remove) lives
    behind the settings icon.
-3. **Anchor (optional).** "Grab frame" calls `AZ.exportFrame(time)`:
-   - time = playhead if it lies inside the selection span, else span midpoint.
+3. **Anchor (optional).** "Grab frame" calls `AZ.exportFrame()`:
+   - Always the single frame under the playhead — the editor parks the
+     playhead on the moment they want to aim at.
+   - Uses `Sequence.exportFramePNG` when the build has it; otherwise the QE
+     DOM equivalent (`qeSequence.exportFramePNG(CTI timecode, path)` — PPro
+     2025 lacks the vanilla method). Polls briefly for the written file.
    - Host exports PNG to `Folder.temp` and returns the file path; panel displays it
      `file://` with a rule-of-thirds overlay.
    - Click on the image sets the marker; Center / Upper third buttons snap it.
@@ -96,13 +102,14 @@ Each file stays under 400 lines (per code discipline rules).
    `AZ.applyZoom({ trackIndex, type, scale, anchor, spanStart, spanEnd })`:
    1. Re-validate selection and span (fail if the timeline changed since read).
    2. Check the target track is empty for `[spanStart, spanEnd)`; error if occupied.
-   3. Find AL project item: recursive bin search for item named `ZOOM-AL`. If
-      absent, feature-detect `qe.project.newAdjustmentLayer` and use it (renaming
-      the created item to `ZOOM-AL`). If that API is unavailable, fail with
-      one-time setup instructions: File → New → Adjustment Layer, rename it
-      `ZOOM-AL`. Premiere sizes a new AL to the active sequence automatically.
-      (Mixed-resolution projects: one AL per resolution is a documented
-      limitation for v1.)
+   3. Find AL project item: recursive search for ANY adjustment layer item,
+      detected by `ProjectItem.isAdjustmentLayer()` (name heuristic fallback on
+      builds without it). If absent, feature-detect `qe.project.newAdjustmentLayer`,
+      call it, and RE-SEARCH the project (the created item can land in any bin).
+      If still none, fail with one-time setup instructions: File → New →
+      Adjustment Layer (no rename needed). Premiere sizes a new AL to the active
+      sequence automatically. (Mixed-resolution projects: first AL found wins —
+      documented limitation for v1.)
    4. `track.overwriteClip(alItem, spanStart)`, then set the new trackItem's
       `end` to `spanEnd` (trim to span).
    5. Apply **Transform** via QE DOM (`qe.project.getVideoEffectByName("Transform")`,
@@ -136,7 +143,7 @@ banner. Specific cases:
 | No active sequence | "Open a sequence first." |
 | Nothing selected | "Select at least one clip in the timeline." |
 | Target track occupied in span | "Track V<n> already has a clip there — pick another track." (never overwrite) |
-| AL missing and auto-create unavailable | "One-time setup: File → New → Adjustment Layer, rename it ZOOM-AL, then retry." |
+| AL missing and auto-create unavailable | "No adjustment layer found in the project. Create one once (File → New → Adjustment Layer), then Apply again." |
 | Transform effect not found | "Transform effect unavailable in this Premiere install." |
 | Frame export fails | Anchor picker shows placeholder; zoom still applies with the locked/default anchor. |
 

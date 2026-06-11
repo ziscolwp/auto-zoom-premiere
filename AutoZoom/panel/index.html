@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>Auto Zoom</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header>
+    <h1>Auto Zoom</h1>
+    <button id="btn-settings" class="icon-btn" title="Presets" aria-label="Edit presets">&#9881;</button>
+  </header>
+
+  <div id="banner" class="banner hidden"></div>
+
+  <div id="status" class="status">Connecting to Premiere…</div>
+
+  <div class="row">
+    <label for="track">Target track</label>
+    <select id="track"></select>
+    <button id="btn-refresh" class="small">Refresh</button>
+  </div>
+
+  <div class="seg" id="zoom-type" role="tablist">
+    <button data-type="in" class="active">Zoom in</button>
+    <button data-type="out">Zoom out</button>
+    <button data-type="static">Static</button>
+  </div>
+
+  <div id="presets" class="chips"></div>
+
+  <div id="preset-editor" class="editor hidden">
+    <input id="new-preset" type="number" min="10" max="1000" step="5" placeholder="e.g. 200">
+    <button id="btn-add-preset" class="small">Add</button>
+    <span class="hint">Click a chip's &times; to remove it.</span>
+  </div>
+
+  <div class="row anchor-head">
+    <label>Zoom anchor</label>
+    <span id="anchor-state" class="hint">center (default)</span>
+  </div>
+
+  <div id="preview" class="preview">
+    <img id="frame" alt="" draggable="false">
+    <div class="thirds v" style="left:33.333%"></div>
+    <div class="thirds v" style="left:66.666%"></div>
+    <div class="thirds h" style="top:33.333%"></div>
+    <div class="thirds h" style="top:66.666%"></div>
+    <div id="marker" class="marker"></div>
+    <div id="preview-empty" class="preview-empty">Grab a frame to set the anchor</div>
+  </div>
+
+  <div class="row">
+    <button id="btn-center" class="small">Center</button>
+    <button id="btn-upper" class="small">Upper third</button>
+    <button id="btn-grab" class="small">Grab frame</button>
+  </div>
+
+  <button id="btn-apply" class="apply">Apply zoom</button>
+
+  <script src="lib/cep.js"></script>
+  <script src="logic/anchorMath.js"></script>
+  <script src="logic/presetStore.js"></script>
+  <script src="anchor.js"></script>
+  <script src="main.js"></script>
+</body>
+</html>
