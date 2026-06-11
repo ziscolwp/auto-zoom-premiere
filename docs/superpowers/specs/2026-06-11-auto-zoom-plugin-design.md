@@ -76,7 +76,9 @@ Each file stays under 400 lines (per code discipline rules).
 
 ## Workflow / data flow
 
-1. **Selection read.** On panel load and via a Refresh button, the panel calls
+1. **Selection read.** Polled continuously (800 ms, diff-gated so the UI only
+   re-renders on actual change, and never while the track dropdown is open);
+   a Refresh button remains as manual override. Each read calls
    `AZ.getSelectionInfo()` → returns selected clip count, span start/end (ticks and
    timecode), sequence frame size, and the video track list `[{index, name}]`.
    The track dropdown and the "N clips · span" status line update from this.
@@ -87,6 +89,9 @@ Each file stays under 400 lines (per code discipline rules).
 3. **Anchor (optional).** "Grab frame" calls `AZ.exportFrame()`:
    - Always the single frame under the playhead — the editor parks the
      playhead on the moment they want to aim at.
+   - Uses `Sequence.exportFramePNG` when the build has it; otherwise the QE
+     DOM equivalent (`qeSequence.exportFramePNG(CTI timecode, path)` — PPro
+     2025 lacks the vanilla method). Polls briefly for the written file.
    - Host exports PNG to `Folder.temp` and returns the file path; panel displays it
      `file://` with a rule-of-thirds overlay.
    - Click on the image sets the marker; Center / Upper third buttons snap it.

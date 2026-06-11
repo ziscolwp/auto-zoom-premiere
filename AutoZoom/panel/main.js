@@ -98,8 +98,33 @@ function loadHost(callback) {
   });
 }
 
-function refreshSelection() {
+// Selection is polled continuously; these diff keys gate DOM updates so the
+// UI only re-renders when something actually changed (no dropdown flicker).
+let lastSelectionKey = null;
+let lastTracksKey = null;
+
+function renderTracks(tracks) {
+  const key = JSON.stringify(tracks);
+  if (key === lastTracksKey) return;
+  lastTracksKey = key;
+  const current = ui.track.value;
+  ui.track.innerHTML = "";
+  for (const t of tracks) {
+    const opt = document.createElement("option");
+    opt.value = String(t.index);
+    opt.textContent = t.name;
+    ui.track.appendChild(opt);
+  }
+  if ([...ui.track.options].some((o) => o.value === current)) {
+    ui.track.value = current;
+  }
+}
+
+function refreshSelection(force = false) {
   callHost("getSelectionInfo", {}, (res) => {
+    const key = JSON.stringify(res);
+    if (!force && key === lastSelectionKey) return;
+    lastSelectionKey = key;
     if (!res.ok) {
       state.selection = null;
       ui.status.textContent = res.error;
@@ -111,22 +136,20 @@ function refreshSelection() {
     ui.status.textContent =
       `${d.clipCount} clip${d.clipCount === 1 ? "" : "s"} selected · ` +
       `${d.spanSeconds.toFixed(2)}s span`;
-    const current = ui.track.value;
-    ui.track.innerHTML = "";
-    for (const t of d.tracks) {
-      const opt = document.createElement("option");
-      opt.value = String(t.index);
-      opt.textContent = t.name;
-      ui.track.appendChild(opt);
-    }
-    if ([...ui.track.options].some((o) => o.value === current)) {
-      ui.track.value = current;
-    }
+    renderTracks(d.tracks);
     ui.apply.disabled = false;
   });
 }
 
-ui.refresh.addEventListener("click", refreshSelection);
+function startSelectionPolling() {
+  setInterval(() => {
+    // Never rebuild the dropdown out from under an open picker.
+    if (document.activeElement === ui.track) return;
+    refreshSelection(false);
+  }, 800);
+}
+
+ui.refresh.addEventListener("click", () => refreshSelection(true));
 
 document.getElementById("btn-grab").addEventListener("click", () => {
   callHost("exportFrame", {}, (res) => {
@@ -201,7 +224,8 @@ state.selectedPresetId = state.presets[1] ? state.presets[1].id : state.presets[
 renderPresets();
 
 loadHost(() => {
-  ui.status.textContent = "Connected. Select clips and hit Refresh.";
+  ui.status.textContent = "Connected. Select clips in the timeline.";
   ui.apply.disabled = true;
-  refreshSelection();
+  refreshSelection(true);
+  startSelectionPolling();
 });
