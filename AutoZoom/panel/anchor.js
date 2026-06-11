@@ -60,7 +60,7 @@
       return current.anchor;
     },
     showFrame(filePath) {
-      els.frame.src = "file://" + encodeURI(filePath);
+      els.frame.src = root.fileUrl.fromPath(filePath);
       els.empty.classList.add("hidden");
     },
   };
