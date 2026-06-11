@@ -38,6 +38,52 @@ function callHost(fn, args, callback) {
   });
 }
 
+const PRESETS_KEY = "az.presets";
+
+function loadPresets() {
+  try {
+    const raw = localStorage.getItem(PRESETS_KEY);
+    if (raw) {
+      const saved = JSON.parse(raw);
+      if (Array.isArray(saved) && saved.length > 0) return saved;
+    }
+  } catch (e) { /* corrupted storage falls through to defaults */ }
+  return presetStore.defaults();
+}
+
+function savePresets() {
+  localStorage.setItem(PRESETS_KEY, JSON.stringify(state.presets));
+}
+
+function renderPresets() {
+  const box = document.getElementById("presets");
+  box.innerHTML = "";
+  for (const p of state.presets) {
+    const btn = document.createElement("button");
+    btn.textContent = p.label;
+    btn.classList.toggle("active", p.id === state.selectedPresetId);
+    btn.addEventListener("click", () => {
+      state.selectedPresetId = p.id;
+      renderPresets();
+    });
+    const editing = !document.getElementById("preset-editor").classList.contains("hidden");
+    if (editing) {
+      const del = document.createElement("span");
+      del.className = "del";
+      del.textContent = "×";
+      del.addEventListener("click", (event) => {
+        event.stopPropagation();
+        state.presets = presetStore.removePreset(state.presets, p.id);
+        if (state.selectedPresetId === p.id) state.selectedPresetId = null;
+        savePresets();
+        renderPresets();
+      });
+      btn.appendChild(del);
+    }
+    box.appendChild(btn);
+  }
+}
+
 function loadHost(callback) {
   if (!cep.available) {
     showBanner("Not running inside Premiere — host calls disabled.");
@@ -138,6 +184,27 @@ ui.apply.addEventListener("click", () => {
     showBanner(`Applied ${label} on ${d.track} (${d.spanSeconds.toFixed(2)}s).`, true);
   });
 });
+
+document.getElementById("btn-settings").addEventListener("click", () => {
+  document.getElementById("preset-editor").classList.toggle("hidden");
+  renderPresets();
+});
+
+document.getElementById("btn-add-preset").addEventListener("click", () => {
+  const input = document.getElementById("new-preset");
+  try {
+    state.presets = presetStore.addPreset(state.presets, Number(input.value));
+    savePresets();
+    input.value = "";
+    renderPresets();
+  } catch (e) {
+    showBanner(e.message);
+  }
+});
+
+state.presets = loadPresets();
+state.selectedPresetId = state.presets[1] ? state.presets[1].id : state.presets[0]?.id ?? null;
+renderPresets();
 
 loadHost(() => {
   ui.status.textContent = "Connected. Select clips and hit Refresh.";
