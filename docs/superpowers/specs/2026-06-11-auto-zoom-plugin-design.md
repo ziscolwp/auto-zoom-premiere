@@ -84,8 +84,9 @@ Each file stays under 400 lines (per code discipline rules).
    Presets are `{ id, label, scale }` stored in panel localStorage under
    `az.presets`; seeded with defaults on first run. An editor (add/remove) lives
    behind the settings icon.
-3. **Anchor (optional).** "Grab frame" calls `AZ.exportFrame(time)`:
-   - time = playhead if it lies inside the selection span, else span midpoint.
+3. **Anchor (optional).** "Grab frame" calls `AZ.exportFrame()`:
+   - Always the single frame under the playhead — the editor parks the
+     playhead on the moment they want to aim at.
    - Host exports PNG to `Folder.temp` and returns the file path; panel displays it
      `file://` with a rule-of-thirds overlay.
    - Click on the image sets the marker; Center / Upper third buttons snap it.

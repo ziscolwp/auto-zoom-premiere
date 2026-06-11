@@ -129,13 +129,7 @@ function refreshSelection() {
 ui.refresh.addEventListener("click", refreshSelection);
 
 document.getElementById("btn-grab").addEventListener("click", () => {
-  const span = state.selection
-    ? {
-        spanStartTicks: state.selection.spanStartTicks,
-        spanEndTicks: state.selection.spanEndTicks,
-      }
-    : {};
-  callHost("exportFrame", span, (res) => {
+  callHost("exportFrame", {}, (res) => {
     if (!res.ok) {
       showBanner(res.error);
       return;
