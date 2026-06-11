@@ -65,4 +65,60 @@ AZ.api.ping = function () {
   return { pong: true, premiere: app.version };
 };
 
+// args: { trackIndex, type: "in"|"out"|"static", scale,
+//         anchor: {x, y}, spanStartTicks, spanEndTicks }
+AZ.api.applyZoom = function (args) {
+  var info = AZ.api.getSelectionInfo(); // re-validates selection + sequence
+
+  // Fail if the timeline changed since the panel last read it.
+  if (info.spanStartTicks !== String(args.spanStartTicks) ||
+      info.spanEndTicks !== String(args.spanEndTicks)) {
+    throw new Error("Selection changed - hit Refresh and apply again.");
+  }
+
+  var startTicks = Number(args.spanStartTicks);
+  var endTicks = Number(args.spanEndTicks);
+  var trackIndex = Number(args.trackIndex);
+
+  var inserted = AZ.insertAdjustmentLayer(trackIndex, startTicks, endTicks);
+
+  try {
+    AZ.addTransformEffect(trackIndex, startTicks);
+
+    // Re-fetch so components reflect the just-added Transform.
+    var track = app.project.activeSequence.videoTracks[trackIndex];
+    var fresh = null;
+    var halfFrame = AZ.TICKS_PER_SECOND / 120;
+    for (var i = 0; i < track.clips.numItems; i++) {
+      var c = track.clips[i];
+      if (c.projectItem && c.projectItem.name === AZ.AL_NAME &&
+          Math.abs(Number(c.start.ticks) - startTicks) < halfFrame) {
+        fresh = c;
+        break;
+      }
+    }
+    if (!fresh) throw new Error("Lost track of the inserted adjustment layer.");
+
+    AZ.configureTransform(fresh, {
+      type: args.type,
+      scale: Number(args.scale),
+      anchorX: Number(args.anchor.x),
+      anchorY: Number(args.anchor.y),
+      seqWidth: info.seqWidth,
+      seqHeight: info.seqHeight
+    });
+  } catch (e) {
+    // No half-applied state: pull the layer back out before reporting.
+    try { inserted.remove(false, false); } catch (cleanupErr) {}
+    throw e;
+  }
+
+  return {
+    type: args.type,
+    scale: Number(args.scale),
+    track: "V" + (trackIndex + 1),
+    spanSeconds: (endTicks - startTicks) / AZ.TICKS_PER_SECOND
+  };
+};
+
 AZ.loadModules();

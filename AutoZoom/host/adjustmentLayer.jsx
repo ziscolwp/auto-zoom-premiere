@@ -87,14 +87,3 @@ AZ.insertAdjustmentLayer = function (trackIndex, startTicks, endTicks) {
   }
   return inserted;
 };
-
-// Temporary smoke entry - removed in Task 10 when applyZoom lands.
-AZ.api.debugInsertAL = function (args) {
-  var info = AZ.api.getSelectionInfo();
-  var clip = AZ.insertAdjustmentLayer(
-    Number(args.trackIndex),
-    Number(info.spanStartTicks),
-    Number(info.spanEndTicks)
-  );
-  return { insertedStartTicks: clip.start.ticks, insertedEndTicks: clip.end.ticks };
-};

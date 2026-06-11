@@ -98,6 +98,47 @@ document.getElementById("btn-grab").addEventListener("click", () => {
   });
 });
 
+for (const btn of document.querySelectorAll("#zoom-type button")) {
+  btn.addEventListener("click", () => {
+    state.zoomType = btn.dataset.type;
+    for (const b of document.querySelectorAll("#zoom-type button")) {
+      b.classList.toggle("active", b === btn);
+    }
+  });
+}
+
+ui.apply.addEventListener("click", () => {
+  if (!state.selection) {
+    showBanner("Select clips in the timeline, then hit Refresh.");
+    return;
+  }
+  const preset = state.presets.find((p) => p.id === state.selectedPresetId);
+  if (!preset) {
+    showBanner("Pick a zoom amount first.");
+    return;
+  }
+  ui.apply.disabled = true;
+  callHost("applyZoom", {
+    trackIndex: Number(ui.track.value),
+    type: state.zoomType,
+    scale: preset.scale,
+    anchor: anchorPicker.get(),
+    spanStartTicks: state.selection.spanStartTicks,
+    spanEndTicks: state.selection.spanEndTicks,
+  }, (res) => {
+    ui.apply.disabled = false;
+    if (!res.ok) {
+      showBanner(res.error);
+      return;
+    }
+    const d = res.data;
+    const label = d.type === "static" ? `static ${d.scale}%`
+      : d.type === "in" ? `zoom in to ${d.scale}%`
+      : `zoom out from ${d.scale}%`;
+    showBanner(`Applied ${label} on ${d.track} (${d.spanSeconds.toFixed(2)}s).`, true);
+  });
+});
+
 loadHost(() => {
   ui.status.textContent = "Connected. Select clips and hit Refresh.";
   ui.apply.disabled = true;
