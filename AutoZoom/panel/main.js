@@ -3,6 +3,18 @@
 const ui = {
   banner: document.getElementById("banner"),
   status: document.getElementById("status"),
+  track: document.getElementById("track"),
+  refresh: document.getElementById("btn-refresh"),
+  apply: document.getElementById("btn-apply"),
+};
+
+const state = {
+  selection: null, // last getSelectionInfo result
+  zoomType: "in",
+  presets: [],
+  selectedPresetId: null,
+  anchor: { x: 0.5, y: 0.5 },
+  anchorLocked: false,
 };
 
 function showBanner(message, isOk = false) {
@@ -40,6 +52,38 @@ function loadHost(callback) {
   });
 }
 
+function refreshSelection() {
+  callHost("getSelectionInfo", {}, (res) => {
+    if (!res.ok) {
+      state.selection = null;
+      ui.status.textContent = res.error;
+      ui.apply.disabled = true;
+      return;
+    }
+    state.selection = res.data;
+    const d = res.data;
+    ui.status.textContent =
+      `${d.clipCount} clip${d.clipCount === 1 ? "" : "s"} selected · ` +
+      `${d.spanSeconds.toFixed(2)}s span`;
+    const current = ui.track.value;
+    ui.track.innerHTML = "";
+    for (const t of d.tracks) {
+      const opt = document.createElement("option");
+      opt.value = String(t.index);
+      opt.textContent = t.name;
+      ui.track.appendChild(opt);
+    }
+    if ([...ui.track.options].some((o) => o.value === current)) {
+      ui.track.value = current;
+    }
+    ui.apply.disabled = false;
+  });
+}
+
+ui.refresh.addEventListener("click", refreshSelection);
+
 loadHost(() => {
-  ui.status.textContent = "Connected to Premiere. Select clips and hit Refresh.";
+  ui.status.textContent = "Connected. Select clips and hit Refresh.";
+  ui.apply.disabled = true;
+  refreshSelection();
 });
