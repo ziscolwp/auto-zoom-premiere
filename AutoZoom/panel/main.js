@@ -102,6 +102,9 @@ function loadHost(callback) {
 // UI only re-renders when something actually changed (no dropdown flicker).
 let lastSelectionKey = null;
 let lastTracksKey = null;
+// The apply lifecycle owns the Apply button while a zoom is being written;
+// polls must not re-enable it mid-apply.
+let applyInFlight = false;
 
 function renderTracks(tracks) {
   const key = JSON.stringify(tracks);
@@ -122,29 +125,34 @@ function renderTracks(tracks) {
 
 function refreshSelection(force = false) {
   callHost("getSelectionInfo", {}, (res) => {
+    if (!res.ok) {
+      // Errors are never diff-gated, and clearing the key guarantees the
+      // next valid selection re-renders even if it matches a pre-error one.
+      lastSelectionKey = null;
+      state.selection = null;
+      ui.status.textContent = res.error;
+      if (!applyInFlight) ui.apply.disabled = true;
+      return;
+    }
     const key = JSON.stringify(res);
     if (!force && key === lastSelectionKey) return;
     lastSelectionKey = key;
-    if (!res.ok) {
-      state.selection = null;
-      ui.status.textContent = res.error;
-      ui.apply.disabled = true;
-      return;
-    }
     state.selection = res.data;
     const d = res.data;
     ui.status.textContent =
       `${d.clipCount} clip${d.clipCount === 1 ? "" : "s"} selected · ` +
       `${d.spanSeconds.toFixed(2)}s span`;
     renderTracks(d.tracks);
-    ui.apply.disabled = false;
+    if (!applyInFlight) ui.apply.disabled = false;
   });
 }
 
 function startSelectionPolling() {
   setInterval(() => {
-    // Never rebuild the dropdown out from under an open picker.
+    // Never rebuild the dropdown out from under an open picker, and stay
+    // quiet while a zoom is being written.
     if (document.activeElement === ui.track) return;
+    if (applyInFlight) return;
     refreshSelection(false);
   }, 800);
 }
@@ -181,6 +189,7 @@ ui.apply.addEventListener("click", () => {
     return;
   }
   ui.apply.disabled = true;
+  applyInFlight = true;
   callHost("applyZoom", {
     trackIndex: Number(ui.track.value),
     type: state.zoomType,
@@ -189,6 +198,7 @@ ui.apply.addEventListener("click", () => {
     spanStartTicks: state.selection.spanStartTicks,
     spanEndTicks: state.selection.spanEndTicks,
   }, (res) => {
+    applyInFlight = false;
     ui.apply.disabled = false;
     if (!res.ok) {
       showBanner(res.error);
