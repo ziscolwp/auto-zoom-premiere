@@ -1,23 +1,28 @@
 # Auto Zoom — Premiere Pro panel
 
 One-click preset zooms (in / out / static) on an auto-trimmed adjustment layer,
-with a click-to-place zoom anchor. Premiere Pro 2025, macOS.
+with a click-to-place zoom anchor. Premiere Pro 2025, macOS and Windows.
+No other software or dependencies required.
 
-## Install (development)
+## Install
 
-1. Allow unsigned panels (once):
+**[Download the latest release here](https://github.com/ziscolwp/auto-zoom-premiere/releases/latest)**
+and grab the file for your system:
 
-       defaults write com.adobe.CSXS.12 PlayerDebugMode 1
+| You're on | Download | Then |
+|---|---|---|
+| macOS | `AutoZoom-<version>-mac.zip` | Unzip → right-click **Install Auto Zoom.command** → **Open** |
+| Windows | `AutoZoom-<version>-win.zip` | Unzip → double-click **Install Auto Zoom.bat** |
 
-   If the panel doesn't appear after restart, also run:
+When the installer says it's done, fully quit Premiere Pro and reopen it,
+then go to **Window → Extensions → Auto Zoom**. Each zip includes an
+`INSTALL.md` with step-by-step instructions (including the macOS
+"unidentified developer" prompt) and an uninstaller.
 
-       defaults write com.adobe.CSXS.11 PlayerDebugMode 1
-
-2. Symlink the extension (once, from the repo root):
-
-       ln -s "$(pwd)/AutoZoom" "$HOME/Library/Application Support/Adobe/CEP/extensions/AutoZoom"
-
-3. Restart Premiere Pro → Window → Extensions → Auto Zoom.
+There is also an `AutoZoom-<version>.zxp` in the release for people who
+already use a ZXP installer (e.g. the aescripts ZXP/UXP Installer). The zips
+are the recommended path — a 2024 Adobe issue can blank self-signed ZXP
+panels unless PlayerDebugMode is set, which the zip installers handle for you.
 
 ## One-time project setup
 
@@ -36,7 +41,51 @@ adjustment layer found is used, so keep only one that matches your sequence.
    Upper third). The anchor stays locked until you change it.
 4. Apply zoom.
 
-## Tests
+## Troubleshooting
+
+- **Panel doesn't appear under Window → Extensions:** quit Premiere fully and
+  reopen it. Still missing? Run the installer once more — it sets a preference
+  for both Premiere 2024 and 2025 — then restart Premiere again.
+- **An error banner shows inside the panel:** take a screenshot and open an
+  issue — the message includes the exact file and line.
+
+---
+
+## For developers
+
+### Install from source
+
+1. Allow unsigned panels (once):
+
+       defaults write com.adobe.CSXS.12 PlayerDebugMode 1
+
+   If the panel doesn't appear after restart, also run:
+
+       defaults write com.adobe.CSXS.11 PlayerDebugMode 1
+
+2. Symlink the extension (once, from the repo root):
+
+       ln -s "$(pwd)/AutoZoom" "$HOME/Library/Application Support/Adobe/CEP/extensions/AutoZoom"
+
+3. Restart Premiere Pro → Window → Extensions → Auto Zoom.
+
+### Building the distribution
+
+    ./scripts/build-dist.sh
+
+produces `dist/` with three artifacts (version from
+`ExtensionBundleVersion` in `AutoZoom/CSXS/manifest.xml`):
+
+- `AutoZoom-<version>-mac.zip` — extension + double-clickable
+  `Install Auto Zoom.command` + `INSTALL.md`.
+- `AutoZoom-<version>-win.zip` — extension + `Install Auto Zoom.bat` +
+  `INSTALL.md`.
+- `AutoZoom-<version>.zxp` — self-signed ZXP, optional (see Install above).
+
+ZXP signing uses Adobe's `ZXPSignCmd` (auto-downloaded to `tools/` on first
+build) with a throwaway self-signed certificate regenerated per build.
+
+### Tests
 
     npm test
 

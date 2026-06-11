@@ -6,11 +6,14 @@ AZ.TICKS_PER_SECOND = 254016000000;
 // --- module loading -------------------------------------------------------
 // $.fileName is this file's path when loaded via $.evalFile / ScriptPath.
 AZ.dir = File($.fileName).parent.fsName;
+// fsName paths are platform-native; joins must match or Windows builds of
+// Premiere may receive mixed-separator paths their native APIs reject.
+AZ.SEP = (File.fs === "Windows") ? "\\" : "/";
 
 AZ.loadModules = function () {
   var names = ["selection.jsx", "frameExport.jsx", "adjustmentLayer.jsx", "transform.jsx"];
   for (var i = 0; i < names.length; i++) {
-    var f = File(AZ.dir + "/" + names[i]);
+    var f = File(AZ.dir + AZ.SEP + names[i]);
     if (f.exists) {
       $.evalFile(f);
     }

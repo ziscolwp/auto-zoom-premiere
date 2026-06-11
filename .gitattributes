@@ -1,0 +1,7 @@
+# Windows batch files must reach users with CRLF endings, regardless of
+# the platform that checks them out or builds the zips.
+*.bat text eol=crlf
+
+# Shell scripts must stay LF even on Windows checkouts.
+*.sh text eol=lf
+*.command text eol=lf
