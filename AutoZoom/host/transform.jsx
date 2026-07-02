@@ -52,15 +52,30 @@ AZ.lutAt = function (lut, t) {
   return lut[i] + (lut[i + 1] - lut[i]) * frac;
 };
 
+// Premiere display names can use typographic punctuation - the apostrophe
+// in "Use Composition's Shutter Angle" is U+2019 on PPro 2025, so ASCII
+// string equality misses it even though the name "looks" identical.
+// Normalized lookup strips everything but letters and digits.
+AZ.normalizeName = function (s) {
+  return String(s).toLowerCase().replace(/[^a-z0-9]/g, "");
+};
+
+AZ.findPropertyNormalized = function (component, displayName) {
+  var want = AZ.normalizeName(displayName);
+  for (var i = 0; i < component.properties.numItems; i++) {
+    if (AZ.normalizeName(component.properties[i].displayName) === want) {
+      return component.properties[i];
+    }
+  }
+  return null;
+};
+
 // The Transform effect has its own motion blur: a "use composition shutter"
 // checkbox (which must be OFF for the local angle to apply) plus a local
-// Shutter Angle. Display names vary by build; both variants are tried.
+// Shutter Angle.
 AZ.applyMotionBlur = function (comp, shutterAngle) {
-  var useComp = AZ.findPropertyAny(comp, [
-    "Use Composition's Shutter Angle",
-    "Use Composition Shutter Angle"
-  ]);
-  var angle = AZ.findPropertyAny(comp, ["Shutter Angle"]);
+  var useComp = AZ.findPropertyNormalized(comp, "Use Composition's Shutter Angle");
+  var angle = AZ.findPropertyNormalized(comp, "Shutter Angle");
   if (!useComp || !angle) {
     throw new Error(
       "Transform is missing shutter properties. Properties found: " +
