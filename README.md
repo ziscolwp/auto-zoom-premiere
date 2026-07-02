@@ -37,9 +37,15 @@ adjustment layer found is used, so keep only one that matches your sequence.
 1. Select one or more clips in the timeline (a run of cuts works — the zoom
    spans first start → last end).
 2. In the panel: pick the target track, zoom type, and preset amount.
-3. Optional: Grab frame, click where the zoom should land (or snap to Center /
+3. Optional: pick a **zoom curve** — click a preset thumbnail (or open the
+   pencil editor, drag the two handles, and save your own). Non-linear curves
+   are baked frame-by-frame, Easify-style. Linear keeps plain 2-key zooms.
+4. Optional: **Motion blur** (on by default) sets the Transform effect's
+   shutter angle so fast, short zooms don't look choppy. Angle lives in the
+   settings (gear) panel.
+5. Optional: Grab frame, click where the zoom should land (or snap to Center /
    Upper third). The anchor stays locked until you change it.
-4. Apply zoom.
+6. Apply zoom.
 
 ## Troubleshooting
 

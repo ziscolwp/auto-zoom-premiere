@@ -59,7 +59,22 @@ select { flex: 1; background: #3a3a3a; color: #d6d6d6; border: 1px solid #4a4a4a
 .editor input { width: 80px; background: #3a3a3a; color: #d6d6d6; border: 1px solid #4a4a4a; border-radius: 4px; padding: 4px; }
 .hint { color: #8a8a8a; font-size: 11px; }
 
-.anchor-head { justify-content: space-between; margin-bottom: 4px; }
+.anchor-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  background: none;
+  border: none;
+  border-radius: 4px;
+  padding: 4px 2px;
+  margin-bottom: 6px;
+  text-align: left;
+  color: #9a9a9a;
+}
+.anchor-head:hover { background: #2c2c2c; }
+.anchor-head .chev { font-size: 10px; color: #8a8a8a; }
+.anchor-head .anchor-title { flex: 1; }
 .anchor-head .locked { color: #7fc98a; }
 
 .preview {
@@ -109,3 +124,16 @@ select { flex: 1; background: #3a3a3a; color: #d6d6d6; border: 1px solid #4a4a4a
   margin-top: 4px;
 }
 .apply:disabled { opacity: 0.5; cursor: default; }
+
+/* --- zoom curve ------------------------------------------------------------ */
+.curve-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 4px; color: #9a9a9a; }
+.curve-chips { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 10px; }
+.curve-chips button { position: relative; padding: 2px; line-height: 0; }
+.curve-chips button.active { border-color: #2d8ceb; background: #24344a; }
+.curve-chips canvas { display: block; border-radius: 2px; }
+.curve-chips .del { position: absolute; top: -6px; right: -4px; color: #b06a6a; font-weight: 700; line-height: 1; }
+.curve-editor { margin-bottom: 10px; }
+.curve-editor canvas { display: block; background: #1c1c1c; border: 1px solid #3a3a3a; border-radius: 4px; margin-bottom: 6px; cursor: crosshair; }
+.curve-editor input[type="text"] { flex: 1; background: #3a3a3a; color: #d6d6d6; border: 1px solid #4a4a4a; border-radius: 4px; padding: 4px; }
+.blur-row { display: flex; align-items: center; gap: 6px; margin-bottom: 10px; color: #d6d6d6; }
+#shutter-angle { width: 56px; background: #3a3a3a; color: #d6d6d6; border: 1px solid #4a4a4a; border-radius: 4px; padding: 4px; }

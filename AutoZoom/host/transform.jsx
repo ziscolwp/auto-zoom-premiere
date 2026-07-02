@@ -41,6 +41,51 @@ AZ.propNames = function (component) {
   return names.join(", ");
 };
 
+// Linear interpolation into a 0..1 progress lookup table. The LUT is built
+// panel-side from the bezier curve; the host only ever lerps it.
+AZ.lutAt = function (lut, t) {
+  if (t <= 0) return lut[0];
+  if (t >= 1) return lut[lut.length - 1];
+  var pos = t * (lut.length - 1);
+  var i = Math.floor(pos);
+  var frac = pos - i;
+  return lut[i] + (lut[i + 1] - lut[i]) * frac;
+};
+
+// Premiere display names can use typographic punctuation - the apostrophe
+// in "Use Composition's Shutter Angle" is U+2019 on PPro 2025, so ASCII
+// string equality misses it even though the name "looks" identical.
+// Normalized lookup strips everything but letters and digits.
+AZ.normalizeName = function (s) {
+  return String(s).toLowerCase().replace(/[^a-z0-9]/g, "");
+};
+
+AZ.findPropertyNormalized = function (component, displayName) {
+  var want = AZ.normalizeName(displayName);
+  for (var i = 0; i < component.properties.numItems; i++) {
+    if (AZ.normalizeName(component.properties[i].displayName) === want) {
+      return component.properties[i];
+    }
+  }
+  return null;
+};
+
+// The Transform effect has its own motion blur: a "use composition shutter"
+// checkbox (which must be OFF for the local angle to apply) plus a local
+// Shutter Angle.
+AZ.applyMotionBlur = function (comp, shutterAngle) {
+  var useComp = AZ.findPropertyNormalized(comp, "Use Composition's Shutter Angle");
+  var angle = AZ.findPropertyNormalized(comp, "Shutter Angle");
+  if (!useComp || !angle) {
+    throw new Error(
+      "Transform is missing shutter properties. Properties found: " +
+      AZ.propNames(comp)
+    );
+  }
+  useComp.setValue(false, true);
+  angle.setValue(shutterAngle, true);
+};
+
 // Applies the Transform effect via QE to the trackItem at startTicks on
 // videoTracks[trackIndex]. QE is only used for addVideoEffect - everything
 // else uses the vanilla DOM. The target is matched by start time, never by
@@ -70,7 +115,9 @@ AZ.addTransformEffect = function (trackIndex, startTicks) {
 };
 
 // opts: { type: "in"|"out"|"static", scale, anchorX, anchorY,
-//         seqWidth, seqHeight }
+//         seqWidth, seqHeight,
+//         curveLUT: [0..1 progress samples] | null (null = linear 2-key),
+//         motionBlur: { enabled, shutterAngle } | null }
 // clip: the vanilla-DOM trackItem (re-fetched AFTER addTransformEffect so
 //       its components list includes Transform).
 AZ.configureTransform = function (clip, opts) {
@@ -114,9 +161,12 @@ AZ.configureTransform = function (clip, opts) {
   }
   var scaleWidthProp = AZ.findPropertyAny(comp, ["Scale Width"]);
 
-  var durationSeconds =
-    (Number(clip.end.ticks) - Number(clip.start.ticks)) / AZ.TICKS_PER_SECOND;
-  var t0 = AZ.KEYS_USE_CLIP_TIME ? clip.inPoint.seconds : clip.start.seconds;
+  var durationTicks = Number(clip.end.ticks) - Number(clip.start.ticks);
+  var durationSeconds = durationTicks / AZ.TICKS_PER_SECOND;
+  var t0Ticks = AZ.KEYS_USE_CLIP_TIME
+    ? Number(clip.inPoint.ticks)
+    : Number(clip.start.ticks);
+  var t0 = t0Ticks / AZ.TICKS_PER_SECOND;
   var t1 = t0 + durationSeconds;
 
   function writeScale(prop) {
@@ -127,10 +177,35 @@ AZ.configureTransform = function (clip, opts) {
     var startValue = opts.type === "in" ? 100 : opts.scale;
     var endValue = opts.type === "in" ? opts.scale : 100;
     prop.setTimeVarying(true);
-    prop.addKey(t0);
-    prop.setValueAtKey(t0, startValue, true);
-    prop.addKey(t1);
-    prop.setValueAtKey(t1, endValue, true);
+
+    var lut = opts.curveLUT;
+    if (!lut || lut.length < 2) {
+      // Linear: the original two-key path, byte-identical to before.
+      prop.addKey(t0);
+      prop.setValueAtKey(t0, startValue, true);
+      prop.addKey(t1);
+      prop.setValueAtKey(t1, endValue, true);
+      return;
+    }
+
+    // Baked curve: one key per frame at tick-exact boundaries. Sequence
+    // timebase is ticks-per-frame; float-seconds math is only done at the
+    // API boundary so keys can't drift off frames.
+    var frameTicks = Number(app.project.activeSequence.timebase);
+    if (!frameTicks || frameTicks <= 0) {
+      throw new Error("Sequence timebase unavailable - cannot bake curve keys.");
+    }
+    var frames = Math.round(durationTicks / frameTicks);
+    if (frames < 1) frames = 1;
+    for (var n = 0; n <= frames; n++) {
+      var keyTicks = t0Ticks + n * frameTicks;
+      if (keyTicks > t0Ticks + durationTicks) keyTicks = t0Ticks + durationTicks;
+      var keySecs = keyTicks / AZ.TICKS_PER_SECOND;
+      var eased = AZ.lutAt(lut, n / frames);
+      var value = startValue + (endValue - startValue) * eased;
+      prop.addKey(keySecs);
+      prop.setValueAtKey(keySecs, value, true);
+    }
   }
 
   writeScale(scaleProp);
@@ -138,4 +213,10 @@ AZ.configureTransform = function (clip, opts) {
   // off would zoom one axis only, but proceeding keeps the failure visible
   // and diagnosable rather than blocking builds that hide the property.
   if (!uniformOk && scaleWidthProp) writeScale(scaleWidthProp);
+
+  // Motion blur is what keeps short zooms from reading as frame jumps.
+  // Static zooms have no motion, so blur is skipped there.
+  if (opts.motionBlur && opts.motionBlur.enabled && opts.type !== "static") {
+    AZ.applyMotionBlur(comp, Number(opts.motionBlur.shutterAngle) || 180);
+  }
 };

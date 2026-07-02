@@ -115,7 +115,9 @@ AZ.api.applyZoom = function (args) {
       anchorX: Number(args.anchor.x),
       anchorY: Number(args.anchor.y),
       seqWidth: info.seqWidth,
-      seqHeight: info.seqHeight
+      seqHeight: info.seqHeight,
+      curveLUT: args.curveLUT || null,
+      motionBlur: args.motionBlur || null
     });
   } catch (e) {
     // No half-applied state: pull the layer back out before reporting.

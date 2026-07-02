@@ -11,7 +11,20 @@
     state: document.getElementById("anchor-state"),
     center: document.getElementById("btn-center"),
     upper: document.getElementById("btn-upper"),
+    toggle: document.getElementById("anchor-toggle"),
+    chev: document.getElementById("anchor-chev"),
+    body: document.getElementById("anchor-body"),
   };
+
+  function setExpanded(expanded) {
+    els.body.classList.toggle("hidden", !expanded);
+    els.toggle.setAttribute("aria-expanded", String(expanded));
+    els.chev.innerHTML = expanded ? "&#9662;" : "&#9656;";
+  }
+
+  els.toggle.addEventListener("click", () => {
+    setExpanded(els.body.classList.contains("hidden"));
+  });
 
   function load() {
     try {

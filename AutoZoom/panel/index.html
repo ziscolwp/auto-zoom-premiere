@@ -33,27 +33,48 @@
     <input id="new-preset" type="number" min="10" max="1000" step="5" placeholder="e.g. 200">
     <button id="btn-add-preset" class="small">Add</button>
     <span class="hint">Click a chip's &times; to remove it.</span>
+    <label class="hint" for="shutter-angle">Shutter</label>
+    <input id="shutter-angle" type="number" min="0" max="720" step="10" value="180">
   </div>
 
-  <div class="row anchor-head">
-    <label>Zoom anchor</label>
+  <div class="curve-head">
+    <span class="anchor-title">Zoom curve</span>
+    <button id="curve-edit-toggle" class="icon-btn" title="Edit curve" aria-label="Edit curve" aria-expanded="false">&#9998;</button>
+  </div>
+  <div id="curve-presets" class="curve-chips"></div>
+
+  <div id="curve-editor" class="curve-editor hidden">
+    <canvas id="curve-canvas" width="220" height="160"></canvas>
+    <div class="row">
+      <input id="curve-name" type="text" maxlength="16" placeholder="Preset name">
+      <button id="btn-save-curve" class="small">Save as preset</button>
+    </div>
+  </div>
+
+  <label class="blur-row"><input id="motion-blur" type="checkbox" checked> Motion blur</label>
+
+  <button id="anchor-toggle" class="anchor-head" aria-expanded="false" aria-controls="anchor-body">
+    <span id="anchor-chev" class="chev">&#9656;</span>
+    <span class="anchor-title">Zoom anchor</span>
     <span id="anchor-state" class="hint">center (default)</span>
-  </div>
+  </button>
 
-  <div id="preview" class="preview">
-    <img id="frame" alt="" draggable="false">
-    <div class="thirds v" style="left:33.333%"></div>
-    <div class="thirds v" style="left:66.666%"></div>
-    <div class="thirds h" style="top:33.333%"></div>
-    <div class="thirds h" style="top:66.666%"></div>
-    <div id="marker" class="marker"></div>
-    <div id="preview-empty" class="preview-empty">Grab a frame to set the anchor</div>
-  </div>
+  <div id="anchor-body" class="hidden">
+    <div id="preview" class="preview">
+      <img id="frame" alt="" draggable="false">
+      <div class="thirds v" style="left:33.333%"></div>
+      <div class="thirds v" style="left:66.666%"></div>
+      <div class="thirds h" style="top:33.333%"></div>
+      <div class="thirds h" style="top:66.666%"></div>
+      <div id="marker" class="marker"></div>
+      <div id="preview-empty" class="preview-empty">Grab a frame to set the anchor</div>
+    </div>
 
-  <div class="row">
-    <button id="btn-center" class="small">Center</button>
-    <button id="btn-upper" class="small">Upper third</button>
-    <button id="btn-grab" class="small">Grab frame</button>
+    <div class="row">
+      <button id="btn-center" class="small">Center</button>
+      <button id="btn-upper" class="small">Upper third</button>
+      <button id="btn-grab" class="small">Grab frame</button>
+    </div>
   </div>
 
   <button id="btn-apply" class="apply">Apply zoom</button>
@@ -62,6 +83,9 @@
   <script src="logic/fileUrl.js"></script>
   <script src="logic/anchorMath.js"></script>
   <script src="logic/presetStore.js"></script>
+  <script src="logic/bezierEase.js"></script>
+  <script src="logic/curveStore.js"></script>
+  <script src="curves.js"></script>
   <script src="anchor.js"></script>
   <script src="main.js"></script>
 </body>
