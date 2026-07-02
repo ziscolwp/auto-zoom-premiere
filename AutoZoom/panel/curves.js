@@ -105,7 +105,9 @@ const curveUI = (() => {
       thumb.height = THUMB_H;
       btn.appendChild(thumb);
       btn.addEventListener("click", () => {
-        selectedId = c.id;
+        // Clicking the active curve deselects it back to Linear, so a plain
+        // 2-key zoom is always one click away.
+        selectedId = c.id === selectedId ? "linear" : c.id;
         save();
         renderPresets();
         drawEditor();
