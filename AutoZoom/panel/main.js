@@ -55,6 +55,21 @@ function savePresets() {
   localStorage.setItem(PRESETS_KEY, JSON.stringify(state.presets));
 }
 
+const BLUR_KEY = "az.motionBlur";
+const SHUTTER_KEY = "az.shutterAngle";
+
+const blurBox = document.getElementById("motion-blur");
+const shutterInput = document.getElementById("shutter-angle");
+
+blurBox.checked = localStorage.getItem(BLUR_KEY) !== "0";
+shutterInput.value = localStorage.getItem(SHUTTER_KEY) || "180";
+blurBox.addEventListener("change", () => {
+  localStorage.setItem(BLUR_KEY, blurBox.checked ? "1" : "0");
+});
+shutterInput.addEventListener("change", () => {
+  localStorage.setItem(SHUTTER_KEY, shutterInput.value);
+});
+
 function renderPresets() {
   const box = document.getElementById("presets");
   box.innerHTML = "";
@@ -197,6 +212,11 @@ ui.apply.addEventListener("click", () => {
     anchor: anchorPicker.get(),
     spanStartTicks: state.selection.spanStartTicks,
     spanEndTicks: state.selection.spanEndTicks,
+    curveLUT: curveUI.getLUT(),
+    motionBlur: {
+      enabled: blurBox.checked,
+      shutterAngle: Number(shutterInput.value) || 180,
+    },
   }, (res) => {
     applyInFlight = false;
     ui.apply.disabled = false;
@@ -215,6 +235,7 @@ ui.apply.addEventListener("click", () => {
 document.getElementById("btn-settings").addEventListener("click", () => {
   document.getElementById("preset-editor").classList.toggle("hidden");
   renderPresets();
+  curveUI.refreshEditingState();
 });
 
 document.getElementById("btn-add-preset").addEventListener("click", () => {
@@ -232,6 +253,7 @@ document.getElementById("btn-add-preset").addEventListener("click", () => {
 state.presets = loadPresets();
 state.selectedPresetId = state.presets[1] ? state.presets[1].id : state.presets[0]?.id ?? null;
 renderPresets();
+curveUI.init();
 
 loadHost(() => {
   ui.status.textContent = "Connected. Select clips in the timeline.";
