@@ -52,6 +52,42 @@ AZ.lutAt = function (lut, t) {
   return lut[i] + (lut[i + 1] - lut[i]) * frac;
 };
 
+// The LUT crosses the panel/host boundary as JSON built from localStorage
+// data, so a corrupted preset can smuggle NaN into keyframe values. Returns
+// a numeric copy-in-place, or null when the input can't be trusted.
+AZ.sanitizeLUT = function (lut) {
+  if (!lut || !(lut instanceof Array) || lut.length < 2) return null;
+  for (var i = 0; i < lut.length; i++) {
+    var v = Number(lut[i]);
+    if (!isFinite(v)) return null;
+    lut[i] = v;
+  }
+  return lut;
+};
+
+// Baking more keys than this adds nothing (the LUT itself has ~101 samples)
+// and each key costs host-API time; past a few thousand the apply call hangs
+// long enough to read as a crash.
+AZ.MAX_BAKE_KEYS = 600;
+
+// Key times (tick offsets from clip start) for baking a curve: every frame
+// boundary, strided when the span exceeds maxKeys, plus one final key at the
+// exact span end so the ramp always completes. All math is integer ticks -
+// keys can't drift off frames and no two keys share a time.
+AZ.buildKeyPlan = function (durationTicks, frameTicks, maxKeys) {
+  var frames = Math.floor(durationTicks / frameTicks);
+  var stride = 1;
+  if (maxKeys && frames > maxKeys - 1) stride = Math.ceil(frames / (maxKeys - 1));
+  var plan = [];
+  for (var n = 0; n <= frames; n += stride) {
+    var t = n * frameTicks;
+    if (t > durationTicks) break;
+    plan.push(t);
+  }
+  if (plan[plan.length - 1] < durationTicks) plan.push(durationTicks);
+  return plan;
+};
+
 // Premiere display names can use typographic punctuation - the apostrophe
 // in "Use Composition's Shutter Angle" is U+2019 on PPro 2025, so ASCII
 // string equality misses it even though the name "looks" identical.
@@ -169,6 +205,22 @@ AZ.configureTransform = function (clip, opts) {
   var t0 = t0Ticks / AZ.TICKS_PER_SECOND;
   var t1 = t0 + durationSeconds;
 
+  // A present-but-garbage LUT is a hard error, never a silent linear
+  // fallback - the user picked a curve and would get the wrong motion.
+  var lut = AZ.sanitizeLUT(opts.curveLUT);
+  if (opts.curveLUT && !lut) {
+    throw new Error("Curve data is invalid - reselect a curve preset and apply again.");
+  }
+  var frameTicks = null;
+  if (lut && durationTicks > 0) {
+    // Sequence timebase is ticks-per-frame; keys are planned in integer
+    // ticks so float-seconds math only happens at the API boundary.
+    frameTicks = Number(app.project.activeSequence.timebase);
+    if (!frameTicks || frameTicks <= 0) {
+      throw new Error("Sequence timebase unavailable - cannot bake curve keys.");
+    }
+  }
+
   function writeScale(prop) {
     if (opts.type === "static") {
       prop.setValue(opts.scale, true);
@@ -177,9 +229,12 @@ AZ.configureTransform = function (clip, opts) {
     var startValue = opts.type === "in" ? 100 : opts.scale;
     var endValue = opts.type === "in" ? opts.scale : 100;
     prop.setTimeVarying(true);
+    // Some builds drop an automatic key at the playhead when animation is
+    // enabled; a stray key mid-span glitches the ramp. Start from a clean
+    // slate (best effort - not all builds expose removeKeyRange).
+    try { prop.removeKeyRange(t0 - 1, t1 + 1, true); } catch (ignored) {}
 
-    var lut = opts.curveLUT;
-    if (!lut || lut.length < 2) {
+    if (!lut || !frameTicks) {
       // Linear: the original two-key path, byte-identical to before.
       prop.addKey(t0);
       prop.setValueAtKey(t0, startValue, true);
@@ -188,23 +243,25 @@ AZ.configureTransform = function (clip, opts) {
       return;
     }
 
-    // Baked curve: one key per frame at tick-exact boundaries. Sequence
-    // timebase is ticks-per-frame; float-seconds math is only done at the
-    // API boundary so keys can't drift off frames.
-    var frameTicks = Number(app.project.activeSequence.timebase);
-    if (!frameTicks || frameTicks <= 0) {
-      throw new Error("Sequence timebase unavailable - cannot bake curve keys.");
-    }
-    var frames = Math.round(durationTicks / frameTicks);
-    if (frames < 1) frames = 1;
-    for (var n = 0; n <= frames; n++) {
-      var keyTicks = t0Ticks + n * frameTicks;
-      if (keyTicks > t0Ticks + durationTicks) keyTicks = t0Ticks + durationTicks;
-      var keySecs = keyTicks / AZ.TICKS_PER_SECOND;
-      var eased = AZ.lutAt(lut, n / frames);
+    var plan = AZ.buildKeyPlan(durationTicks, frameTicks, AZ.MAX_BAKE_KEYS);
+    for (var n = 0; n < plan.length; n++) {
+      var keySecs = (t0Ticks + plan[n]) / AZ.TICKS_PER_SECOND;
+      // Ease by actual time fraction, not key index - strided or clamped
+      // keys would otherwise drift off the curve near the span end.
+      var eased = AZ.lutAt(lut, plan[n] / durationTicks);
       var value = startValue + (endValue - startValue) * eased;
-      prop.addKey(keySecs);
-      prop.setValueAtKey(keySecs, value, true);
+      var isLast = n === plan.length - 1;
+      try {
+        prop.addKey(keySecs);
+        // Only the final key refreshes the UI: a redraw per key made long
+        // bakes hang Premiere hard enough to read as a crash.
+        prop.setValueAtKey(keySecs, value, isLast);
+      } catch (e) {
+        throw new Error(
+          "Keyframe bake failed at key " + (n + 1) + "/" + plan.length +
+          " (t=" + keySecs.toFixed(4) + "s): " + (e.message || e)
+        );
+      }
     }
   }
 

@@ -17,11 +17,15 @@ const state = {
   anchorLocked: false,
 };
 
+let bannerTimer = null;
 function showBanner(message, isOk = false) {
+  // Cancel any pending auto-hide so an earlier success banner's timeout
+  // can't blank out a message shown right after it.
+  clearTimeout(bannerTimer);
   ui.banner.textContent = message;
   ui.banner.classList.toggle("ok", isOk);
   ui.banner.classList.remove("hidden");
-  if (isOk) setTimeout(() => ui.banner.classList.add("hidden"), 4000);
+  if (isOk) bannerTimer = setTimeout(() => ui.banner.classList.add("hidden"), 4000);
 }
 
 function callHost(fn, args, callback) {
@@ -205,6 +209,9 @@ ui.apply.addEventListener("click", () => {
   }
   ui.apply.disabled = true;
   applyInFlight = true;
+  // Polling is suspended while applying, so own the status line: baked
+  // curves write many keyframes and must not look like a frozen panel.
+  ui.status.textContent = "Applying zoom…";
   callHost("applyZoom", {
     trackIndex: Number(ui.track.value),
     type: state.zoomType,
@@ -220,6 +227,7 @@ ui.apply.addEventListener("click", () => {
   }, (res) => {
     applyInFlight = false;
     ui.apply.disabled = false;
+    refreshSelection(true); // repaint the status line we took over above
     if (!res.ok) {
       showBanner(res.error);
       return;
@@ -228,7 +236,8 @@ ui.apply.addEventListener("click", () => {
     const label = d.type === "static" ? `static ${d.scale}%`
       : d.type === "in" ? `zoom in to ${d.scale}%`
       : `zoom out from ${d.scale}%`;
-    showBanner(`Applied ${label} on ${d.track} (${d.spanSeconds.toFixed(2)}s).`, true);
+    const note = d.warning ? ` ${d.warning}` : "";
+    showBanner(`Applied ${label} on ${d.track} (${d.spanSeconds.toFixed(2)}s).${note}`, true);
   });
 });
 

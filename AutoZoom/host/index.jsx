@@ -129,7 +129,8 @@ AZ.api.applyZoom = function (args) {
     type: args.type,
     scale: Number(args.scale),
     track: "V" + (trackIndex + 1),
-    spanSeconds: (endTicks - startTicks) / AZ.TICKS_PER_SECOND
+    spanSeconds: (endTicks - startTicks) / AZ.TICKS_PER_SECOND,
+    warning: AZ.insertWarning || null
   };
 };
 
