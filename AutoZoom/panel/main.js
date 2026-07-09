@@ -244,7 +244,6 @@ ui.apply.addEventListener("click", () => {
 document.getElementById("btn-settings").addEventListener("click", () => {
   document.getElementById("preset-editor").classList.toggle("hidden");
   renderPresets();
-  curveUI.refreshEditingState();
 });
 
 document.getElementById("btn-add-preset").addEventListener("click", () => {

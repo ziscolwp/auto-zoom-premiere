@@ -10,7 +10,7 @@ const curveUI = (() => {
 
   let curves = [];
   let selectedId = "linear";
-  let editing = false; // mirrors the preset-editor settings toggle
+  let editing = false; // true while the curve editor (pencil) is open
   let dragHandle = null; // 1 | 2 | null
 
   const els = {};
@@ -32,7 +32,10 @@ const curveUI = (() => {
   }
 
   function selected() {
-    return curves.find((c) => c.id === selectedId) || curves[0];
+    // Falling back to a linear stand-in (never curves[0]) guarantees a bad
+    // stored id can't silently bake the first visible curve.
+    return curves.find((c) => c.id === selectedId)
+      || { id: "linear", label: "Linear", params: [1 / 3, 1 / 3, 2 / 3, 2 / 3], builtin: true };
   }
 
   // --- drawing ---------------------------------------------------------------
@@ -97,6 +100,9 @@ const curveUI = (() => {
   function renderPresets() {
     els.presets.innerHTML = "";
     for (const c of curves) {
+      // Linear IS the deselected state — it never renders as a chip, so an
+      // empty selection shows a blank row instead of highlighting a graph.
+      if (c.id === "linear") continue;
       const btn = document.createElement("button");
       btn.title = c.label;
       btn.classList.toggle("active", c.id === selectedId);
@@ -174,6 +180,9 @@ const curveUI = (() => {
     els.editToggle.addEventListener("click", () => {
       const hidden = els.editor.classList.toggle("hidden");
       els.editToggle.setAttribute("aria-expanded", String(!hidden));
+      // Edit mode adds a × to saved (non-builtin) chips so they can be removed.
+      editing = !hidden;
+      renderPresets();
       if (!hidden) drawEditor();
     });
 
@@ -211,10 +220,6 @@ const curveUI = (() => {
       const c = selected();
       if (c.id === "linear") return null;
       return bezierEase.toLUT(c.params[0], c.params[1], c.params[2], c.params[3], 101);
-    },
-    refreshEditingState() {
-      editing = !document.getElementById("preset-editor").classList.contains("hidden");
-      renderPresets();
     },
   };
 })();
