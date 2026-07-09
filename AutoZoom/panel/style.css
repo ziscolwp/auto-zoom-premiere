@@ -127,11 +127,11 @@ select { flex: 1; background: #3a3a3a; color: #d6d6d6; border: 1px solid #4a4a4a
 
 /* --- zoom curve ------------------------------------------------------------ */
 .curve-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 4px; color: #9a9a9a; }
-.curve-chips { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 10px; }
-.curve-chips button { position: relative; padding: 2px; line-height: 0; }
+.curve-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+.curve-chips button { position: relative; padding: 3px; line-height: 0; }
 .curve-chips button.active { border-color: #2d8ceb; background: #24344a; }
 .curve-chips canvas { display: block; border-radius: 2px; }
-.curve-chips .del { position: absolute; top: -6px; right: -4px; color: #b06a6a; font-weight: 700; line-height: 1; }
+.curve-chips .del { position: absolute; top: -7px; right: -6px; color: #b06a6a; font-weight: 700; font-size: 14px; line-height: 1; padding: 3px 5px; cursor: pointer; }
 .curve-editor { margin-bottom: 10px; }
 .curve-editor canvas { display: block; background: #1c1c1c; border: 1px solid #3a3a3a; border-radius: 4px; margin-bottom: 6px; cursor: crosshair; }
 .curve-editor input[type="text"] { flex: 1; background: #3a3a3a; color: #d6d6d6; border: 1px solid #4a4a4a; border-radius: 4px; padding: 4px; }

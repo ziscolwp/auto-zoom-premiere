@@ -5,7 +5,7 @@
 const curveUI = (() => {
   const CURVES_KEY = "az.curves";
   const SELECTED_KEY = "az.curveSelected";
-  const THUMB_W = 44, THUMB_H = 32;
+  const THUMB_W = 68, THUMB_H = 46;
   const PAD = 18; // editor canvas padding, leaves room for overshoot handles
 
   let curves = [];
@@ -55,7 +55,7 @@ const curveUI = (() => {
   function drawThumb(canvas, params, isActive) {
     const ctx = canvas.getContext("2d");
     ctx.clearRect(0, 0, THUMB_W, THUMB_H);
-    drawCurve(ctx, THUMB_W, THUMB_H, 4, params, isActive ? "#7db8f0" : "#8a8a8a");
+    drawCurve(ctx, THUMB_W, THUMB_H, 6, params, isActive ? "#7db8f0" : "#8a8a8a");
   }
 
   function drawEditor() {
