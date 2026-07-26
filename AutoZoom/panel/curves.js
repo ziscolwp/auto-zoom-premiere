@@ -14,6 +14,11 @@ const curveUI = (() => {
   let dragHandle = null; // 1 | 2 | null
 
   const els = {};
+  const listeners = [];
+
+  function notify() {
+    for (const fn of listeners) fn(selectedId);
+  }
 
   function load() {
     try {
@@ -117,6 +122,7 @@ const curveUI = (() => {
         save();
         renderPresets();
         drawEditor();
+        notify();
       });
       if (editing && !c.builtin) {
         const del = document.createElement("span");
@@ -129,6 +135,7 @@ const curveUI = (() => {
           save();
           renderPresets();
           drawEditor();
+          notify();
         });
         btn.appendChild(del);
       }
@@ -194,6 +201,7 @@ const curveUI = (() => {
         save();
         renderPresets();
         drawEditor();
+        notify();
       } catch (e) {
         showBanner(e.message);
       }
@@ -217,9 +225,35 @@ const curveUI = (() => {
       renderPresets();
     },
     getLUT() {
-      const c = selected();
-      if (c.id === "linear") return null;
+      return curveUI.lutFor(selectedId);
+    },
+    // Styles store a curve by id, so the LUT has to be reachable without
+    // touching the chip selection - applying a style must not move the
+    // custom section's curve out from under the user.
+    lutFor(curveId) {
+      const c = curves.find((x) => x.id === curveId);
+      if (!c || c.id === "linear") return null;
       return bezierEase.toLUT(c.params[0], c.params[1], c.params[2], c.params[3], 101);
+    },
+    paramsFor(curveId) {
+      const c = curves.find((x) => x.id === curveId);
+      return c ? [...c.params] : null;
+    },
+    labelFor(curveId) {
+      const c = curves.find((x) => x.id === curveId);
+      return c ? c.label : "Linear";
+    },
+    selectedId() {
+      return selectedId;
+    },
+    // Shared with the style grid so both draw the same shape the same way.
+    drawInto(canvas, params, isActive) {
+      const ctx = canvas.getContext("2d");
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      drawCurve(ctx, canvas.width, canvas.height, 5, params, isActive ? "#7db8f0" : "#8a8a8a");
+    },
+    onChange(fn) {
+      listeners.push(fn);
     },
   };
 })();
