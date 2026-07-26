@@ -38,8 +38,7 @@ adjustment layer found is used, so keep only one that matches your sequence.
    spans first start → last end).
 2. Click a **style**. That's the whole loop: each style carries a direction,
    an amount, a curve, motion blur and a range, so one click applies the
-   finished zoom. Keys **1**–**9** fire the first nine styles; **U** removes
-   the zoom you just applied.
+   finished zoom. **Undo** removes the zoom you just applied.
 
 **Track** defaults to **Auto**, which puts the adjustment layer on the lowest
 free track above the selected footage — adding a video track if every track

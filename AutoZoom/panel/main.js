@@ -57,7 +57,6 @@ let lastTracksKey = null;
 // The apply lifecycle owns the panel while a zoom is being written; polls must
 // not repaint the status line mid-apply.
 let applyInFlight = false;
-let hasSelection = false;
 
 // Auto leads because it is the right answer nearly always: the first free track
 // above the footage, which is where an adjustment layer has to sit to be
@@ -95,7 +94,6 @@ function refreshSelection(force = false) {
       // next valid selection re-renders even if it matches a pre-error one.
       lastSelectionKey = null;
       lastTracksKey = null;
-      hasSelection = false;
       setStatus(res.error, "bad");
       return;
     }
@@ -104,7 +102,6 @@ function refreshSelection(force = false) {
     lastSelectionKey = key;
     const d = res.data;
     renderTracks(d.tracks);
-    hasSelection = d.hasSelection;
     if (!d.hasSelection) {
       setStatus("No clip selected", "idle");
       return;
@@ -149,7 +146,7 @@ let lastApplied = null; // { trackIndex, startTicks, label } for undo
 function setUndoState() {
   ui.undo.disabled = !lastApplied;
   ui.undo.title = lastApplied
-    ? `Remove the ${lastApplied.label} you just applied (U)`
+    ? `Remove the ${lastApplied.label} you just applied`
     : "Nothing to undo yet";
 }
 
@@ -307,18 +304,9 @@ document.getElementById("btn-grab").addEventListener("click", () => {
   });
 });
 
-// Digits fire styles by position; typing in a field never counts as a shortcut.
-document.addEventListener("keydown", (event) => {
-  const tag = event.target && event.target.tagName;
-  if (tag === "INPUT" || tag === "SELECT" || tag === "TEXTAREA") return;
-  if (event.metaKey || event.ctrlKey || event.altKey) return;
-  if (event.key >= "1" && event.key <= "9") {
-    if (stylesUI.applyIndex(Number(event.key) - 1)) event.preventDefault();
-  } else if (event.key === "u" || event.key === "U" || event.key === "Backspace") {
-    event.preventDefault();
-    undoLast();
-  }
-});
+// No keyboard shortcuts here on purpose: Premiere hands CEP panels no key
+// events at all unless the panel registers OS virtual key codes up front, so a
+// plain keydown listener would be a shortcut hint that never fires.
 
 ui.track.appendChild(autoOption());
 ui.track.value = localStorage.getItem(TRACK_KEY) || "auto";

@@ -41,15 +41,6 @@ const stylesUI = (() => {
       const params = curveUI.paramsFor(style.curveId);
       const missing = !params && style.curveId !== "linear";
 
-      // The delete × lives in the same corner, so the shortcut digit steps
-      // aside while the grid is in edit mode.
-      if (i < 9 && !editing) {
-        const badge = document.createElement("span");
-        badge.className = "badge";
-        badge.textContent = String(i + 1);
-        btn.appendChild(badge);
-      }
-
       const thumb = document.createElement("canvas");
       thumb.className = "thumb";
       thumb.width = THUMB_W;
@@ -112,15 +103,6 @@ const stylesUI = (() => {
     setEditing(on) {
       editing = on;
       render();
-    },
-
-    // Keyboard 1-9. Out-of-range presses are simply ignored.
-    applyIndex(n) {
-      const style = styles[n];
-      if (!style) return false;
-      const btn = els.grid.querySelector(`[data-id="${style.id}"]`);
-      autoZoom.applyStyle(style, btn);
-      return true;
     },
 
     addFromSpec(spec, label) {
