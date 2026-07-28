@@ -36,16 +36,38 @@ adjustment layer found is used, so keep only one that matches your sequence.
 
 1. Select one or more clips in the timeline (a run of cuts works — the zoom
    spans first start → last end).
-2. In the panel: pick the target track, zoom type, and preset amount.
-3. Optional: pick a **zoom curve** — click a preset thumbnail (or open the
-   pencil editor, drag the two handles, and save your own). Non-linear curves
-   are baked frame-by-frame, Easify-style. Linear keeps plain 2-key zooms.
-4. Optional: **Motion blur** (on by default) sets the Transform effect's
-   shutter angle so fast, short zooms don't look choppy. Angle lives in the
-   settings (gear) panel.
-5. Optional: Grab frame, click where the zoom should land (or snap to Center /
-   Upper third). The anchor stays locked until you change it.
-6. Apply zoom.
+2. Click a **style**. That's the whole loop: each style carries a direction,
+   an amount, a curve, motion blur and a range, so one click applies the
+   finished zoom. **Undo** removes the zoom you just applied.
+
+Styles are colour-coded by direction — **green zooms in, red zooms out, grey
+holds still** — so the tile you want is findable by colour without reading it.
+Styles you save yourself pick up the colour of whichever direction they use.
+
+**Track** defaults to **Auto**, which puts the adjustment layer on the lowest
+free track above the selected footage — adding a video track if every track
+above it is busy. Pick an explicit track only when you want to override that.
+
+### Building your own styles
+
+Open **Custom zoom** to set direction, amount, curve, range, blur and anchor by
+hand, then either **Apply custom zoom** once or **Save as style** to put it in
+the grid.
+
+- **Zoom curve** — click a preset thumbnail, or open the pencil editor, drag
+  the two handles and save your own. Non-linear curves are baked frame by
+  frame, Easify-style; Linear keeps plain 2-key zooms.
+- **Range** — *Whole clip* covers the selection (the original behaviour).
+  *At playhead* starts the zoom at the playhead and runs for the duration you
+  set; *Centered* centres that duration on the playhead. Both let you punch in
+  at a moment without cutting the clip first, and never run past the selection.
+- **Motion blur** (on by default) sets the Transform effect's shutter angle so
+  fast, short zooms don't look choppy. Angle lives in the gear panel.
+- **Zoom anchor** — Grab frame, click where the zoom should land (or snap to
+  Center / Upper third). The anchor stays locked until you change it.
+
+The gear button opens settings and puts the grid in edit mode, where each
+style and amount chip gets a **×** to delete it.
 
 ## Troubleshooting
 

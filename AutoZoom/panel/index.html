@@ -9,85 +9,121 @@
 <body>
   <header>
     <h1>Auto Zoom</h1>
-    <button id="btn-settings" class="icon-btn" title="Presets" aria-label="Edit presets">&#9881;</button>
+    <span id="status" class="status">Connecting…</span>
+    <button id="btn-settings" class="icon-btn" title="Settings" aria-label="Settings">&#9881;</button>
   </header>
 
   <div id="banner" class="banner hidden"></div>
 
-  <div id="status" class="status">Connecting to Premiere…</div>
+  <div id="styles" class="styles"></div>
 
-  <div class="row">
-    <label for="track">Target track</label>
-    <select id="track"></select>
-    <button id="btn-refresh" class="small">Refresh</button>
+  <div class="bar">
+    <label for="track">Track</label>
+    <select id="track" title="Where the adjustment layer goes"></select>
+    <button id="btn-undo" class="small" disabled title="Remove the zoom you just applied">&#8630; Undo</button>
   </div>
 
-  <div class="seg" id="zoom-type" role="tablist">
-    <button data-type="in" class="active">Zoom in</button>
-    <button data-type="out">Zoom out</button>
-    <button data-type="static">Static</button>
-  </div>
-
-  <div id="presets" class="chips"></div>
-
-  <div id="preset-editor" class="editor hidden">
-    <input id="new-preset" type="number" min="10" max="1000" step="5" placeholder="e.g. 200">
-    <button id="btn-add-preset" class="small">Add</button>
-    <span class="hint">Click a chip's &times; to remove it.</span>
-    <label class="hint" for="shutter-angle">Shutter</label>
-    <input id="shutter-angle" type="number" min="0" max="720" step="10" value="180">
-  </div>
-
-  <div class="curve-head">
-    <span class="anchor-title">Zoom curve</span>
-    <button id="curve-edit-toggle" class="icon-btn" title="Edit curve" aria-label="Edit curve" aria-expanded="false">&#9998;</button>
-  </div>
-  <div id="curve-presets" class="curve-chips"></div>
-
-  <div id="curve-editor" class="curve-editor hidden">
-    <canvas id="curve-canvas" width="220" height="160"></canvas>
+  <div id="settings" class="settings hidden">
+    <div class="settings-title">Settings</div>
     <div class="row">
-      <input id="curve-name" type="text" maxlength="16" placeholder="Preset name">
-      <button id="btn-save-curve" class="small">Save as preset</button>
+      <label for="shutter-angle">Shutter angle</label>
+      <input id="shutter-angle" type="number" min="0" max="720" step="10" value="180">
+      <span class="hint">motion blur strength</span>
     </div>
+    <div class="row">
+      <label for="new-preset">Add amount</label>
+      <input id="new-preset" type="number" min="10" max="1000" step="5" placeholder="e.g. 200">
+      <button id="btn-add-preset" class="small">Add</button>
+    </div>
+    <p class="hint">Click a style's &times; to delete it, or a &times; on an amount chip below.</p>
   </div>
 
-  <label class="blur-row"><input id="motion-blur" type="checkbox" checked> Motion blur</label>
-
-  <button id="anchor-toggle" class="anchor-head" aria-expanded="false" aria-controls="anchor-body">
-    <span id="anchor-chev" class="chev">&#9656;</span>
-    <span class="anchor-title">Zoom anchor</span>
-    <span id="anchor-state" class="hint">center (default)</span>
+  <button id="custom-toggle" class="section-head" aria-expanded="false" aria-controls="custom-body">
+    <span id="custom-chev" class="chev">&#9656;</span>
+    <span class="section-title">Custom zoom</span>
+    <span id="custom-summary" class="hint"></span>
   </button>
 
-  <div id="anchor-body" class="hidden">
-    <div id="preview" class="preview">
-      <img id="frame" alt="" draggable="false">
-      <div class="thirds v" style="left:33.333%"></div>
-      <div class="thirds v" style="left:66.666%"></div>
-      <div class="thirds h" style="top:33.333%"></div>
-      <div class="thirds h" style="top:66.666%"></div>
-      <div id="marker" class="marker"></div>
-      <div id="preview-empty" class="preview-empty">Grab a frame to set the anchor</div>
+  <div id="custom-body" class="hidden">
+    <div class="seg" id="zoom-type" role="tablist">
+      <button data-type="in" class="active">Zoom in</button>
+      <button data-type="out">Zoom out</button>
+      <button data-type="static">Static</button>
     </div>
 
-    <div class="row">
-      <button id="btn-center" class="small">Center</button>
-      <button id="btn-upper" class="small">Upper third</button>
-      <button id="btn-grab" class="small">Grab frame</button>
+    <div id="presets" class="chips"></div>
+
+    <div class="seg" id="range-mode">
+      <button data-mode="clip" class="active" title="Cover the whole selection">Whole clip</button>
+      <button data-mode="playhead" title="Start at the playhead">At playhead</button>
+      <button data-mode="centered" title="Center on the playhead">Centered</button>
+    </div>
+
+    <div class="row" id="range-duration-row">
+      <label for="range-seconds">Duration</label>
+      <input id="range-seconds" type="number" min="0.05" max="60" step="0.1" value="0.5">
+      <span class="hint">seconds</span>
+    </div>
+
+    <div class="curve-head">
+      <span class="section-title">Zoom curve</span>
+      <button id="curve-edit-toggle" class="icon-btn" title="Edit curve" aria-label="Edit curve" aria-expanded="false">&#9998;</button>
+    </div>
+    <div id="curve-presets" class="curve-chips"></div>
+
+    <div id="curve-editor" class="curve-editor hidden">
+      <canvas id="curve-canvas" width="220" height="160"></canvas>
+      <div class="row">
+        <input id="curve-name" type="text" maxlength="16" placeholder="Preset name">
+        <button id="btn-save-curve" class="small">Save as preset</button>
+      </div>
+    </div>
+
+    <label class="blur-row"><input id="motion-blur" type="checkbox" checked> Motion blur</label>
+
+    <button id="anchor-toggle" class="section-head" aria-expanded="false" aria-controls="anchor-body">
+      <span id="anchor-chev" class="chev">&#9656;</span>
+      <span class="section-title">Zoom anchor</span>
+      <span id="anchor-state" class="hint">center (default)</span>
+    </button>
+
+    <div id="anchor-body" class="hidden">
+      <div id="preview" class="preview">
+        <img id="frame" alt="" draggable="false">
+        <div class="thirds v" style="left:33.333%"></div>
+        <div class="thirds v" style="left:66.666%"></div>
+        <div class="thirds h" style="top:33.333%"></div>
+        <div class="thirds h" style="top:66.666%"></div>
+        <div id="marker" class="marker"></div>
+        <div id="preview-empty" class="preview-empty">Grab a frame to set the anchor</div>
+      </div>
+
+      <div class="row">
+        <button id="btn-center" class="small">Center</button>
+        <button id="btn-upper" class="small">Upper third</button>
+        <button id="btn-grab" class="small">Grab frame</button>
+      </div>
+    </div>
+
+    <div class="custom-actions">
+      <button id="btn-apply" class="apply">Apply custom zoom</button>
+      <button id="btn-save-style" class="small" title="Add these settings to the style grid">Save as style</button>
     </div>
   </div>
 
-  <button id="btn-apply" class="apply">Apply zoom</button>
+  <p class="footer-hint">Click a style to apply it to the selected clips.</p>
 
   <script src="lib/cep.js"></script>
   <script src="logic/fileUrl.js"></script>
   <script src="logic/anchorMath.js"></script>
   <script src="logic/presetStore.js"></script>
+  <script src="logic/styleStore.js"></script>
   <script src="logic/bezierEase.js"></script>
   <script src="logic/curveStore.js"></script>
   <script src="curves.js"></script>
   <script src="anchor.js"></script>
+  <script src="custom.js"></script>
+  <script src="styles.js"></script>
   <script src="main.js"></script>
 </body>
 </html>

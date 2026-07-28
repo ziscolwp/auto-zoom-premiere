@@ -4,18 +4,11 @@ const ui = {
   banner: document.getElementById("banner"),
   status: document.getElementById("status"),
   track: document.getElementById("track"),
-  refresh: document.getElementById("btn-refresh"),
+  undo: document.getElementById("btn-undo"),
   apply: document.getElementById("btn-apply"),
 };
 
-const state = {
-  selection: null, // last getSelectionInfo result
-  zoomType: "in",
-  presets: [],
-  selectedPresetId: null,
-  anchor: { x: 0.5, y: 0.5 },
-  anchorLocked: false,
-};
+const TRACK_KEY = "az.track";
 
 let bannerTimer = null;
 function showBanner(message, isOk = false) {
@@ -25,7 +18,7 @@ function showBanner(message, isOk = false) {
   ui.banner.textContent = message;
   ui.banner.classList.toggle("ok", isOk);
   ui.banner.classList.remove("hidden");
-  if (isOk) bannerTimer = setTimeout(() => ui.banner.classList.add("hidden"), 4000);
+  if (isOk) bannerTimer = setTimeout(() => ui.banner.classList.add("hidden"), 3500);
 }
 
 function callHost(fn, args, callback) {
@@ -42,67 +35,6 @@ function callHost(fn, args, callback) {
   });
 }
 
-const PRESETS_KEY = "az.presets";
-
-function loadPresets() {
-  try {
-    const raw = localStorage.getItem(PRESETS_KEY);
-    if (raw) {
-      const saved = JSON.parse(raw);
-      if (Array.isArray(saved) && saved.length > 0) return saved;
-    }
-  } catch (e) { /* corrupted storage falls through to defaults */ }
-  return presetStore.defaults();
-}
-
-function savePresets() {
-  localStorage.setItem(PRESETS_KEY, JSON.stringify(state.presets));
-}
-
-const BLUR_KEY = "az.motionBlur";
-const SHUTTER_KEY = "az.shutterAngle";
-
-const blurBox = document.getElementById("motion-blur");
-const shutterInput = document.getElementById("shutter-angle");
-
-blurBox.checked = localStorage.getItem(BLUR_KEY) !== "0";
-shutterInput.value = localStorage.getItem(SHUTTER_KEY) || "180";
-blurBox.addEventListener("change", () => {
-  localStorage.setItem(BLUR_KEY, blurBox.checked ? "1" : "0");
-});
-shutterInput.addEventListener("change", () => {
-  localStorage.setItem(SHUTTER_KEY, shutterInput.value);
-});
-
-function renderPresets() {
-  const box = document.getElementById("presets");
-  box.innerHTML = "";
-  for (const p of state.presets) {
-    const btn = document.createElement("button");
-    btn.textContent = p.label;
-    btn.classList.toggle("active", p.id === state.selectedPresetId);
-    btn.addEventListener("click", () => {
-      state.selectedPresetId = p.id;
-      renderPresets();
-    });
-    const editing = !document.getElementById("preset-editor").classList.contains("hidden");
-    if (editing) {
-      const del = document.createElement("span");
-      del.className = "del";
-      del.textContent = "×";
-      del.addEventListener("click", (event) => {
-        event.stopPropagation();
-        state.presets = presetStore.removePreset(state.presets, p.id);
-        if (state.selectedPresetId === p.id) state.selectedPresetId = null;
-        savePresets();
-        renderPresets();
-      });
-      btn.appendChild(del);
-    }
-    box.appendChild(btn);
-  }
-}
-
 function loadHost(callback) {
   if (!cep.available) {
     showBanner("Not running inside Premiere — host calls disabled.");
@@ -117,66 +49,250 @@ function loadHost(callback) {
   });
 }
 
-// Selection is polled continuously; these diff keys gate DOM updates so the
-// UI only re-renders when something actually changed (no dropdown flicker).
+// --- selection polling ------------------------------------------------------
+// Selection is polled; these diff keys gate DOM updates so the UI only
+// re-renders when something actually changed (no dropdown flicker).
 let lastSelectionKey = null;
 let lastTracksKey = null;
-// The apply lifecycle owns the Apply button while a zoom is being written;
-// polls must not re-enable it mid-apply.
+// The apply lifecycle owns the panel while a zoom is being written; polls must
+// not repaint the status line mid-apply.
 let applyInFlight = false;
+
+// Auto leads because it is the right answer nearly always: the first free track
+// above the footage, which is where an adjustment layer has to sit to be
+// visible at all. It exists from the first paint so the dropdown is never
+// empty, even before the host has answered.
+function autoOption() {
+  const auto = document.createElement("option");
+  auto.value = "auto";
+  auto.textContent = "Auto (above clip)";
+  return auto;
+}
 
 function renderTracks(tracks) {
   const key = JSON.stringify(tracks);
   if (key === lastTracksKey) return;
   lastTracksKey = key;
-  const current = ui.track.value;
+  // The change handler persists every pick, so storage - not the live value -
+  // is the source of truth across rebuilds of the option list.
+  const current = localStorage.getItem(TRACK_KEY) || "auto";
   ui.track.innerHTML = "";
+  ui.track.appendChild(autoOption());
   for (const t of tracks) {
     const opt = document.createElement("option");
     opt.value = String(t.index);
     opt.textContent = t.name;
     ui.track.appendChild(opt);
   }
-  if ([...ui.track.options].some((o) => o.value === current)) {
-    ui.track.value = current;
-  }
+  ui.track.value = [...ui.track.options].some((o) => o.value === current) ? current : "auto";
 }
 
 function refreshSelection(force = false) {
   callHost("getSelectionInfo", {}, (res) => {
     if (!res.ok) {
-      // Errors are never diff-gated, and clearing the key guarantees the
+      // Errors are never diff-gated, and clearing the keys guarantees the
       // next valid selection re-renders even if it matches a pre-error one.
       lastSelectionKey = null;
-      state.selection = null;
-      ui.status.textContent = res.error;
-      if (!applyInFlight) ui.apply.disabled = true;
+      lastTracksKey = null;
+      setStatus(res.error, "bad");
       return;
     }
     const key = JSON.stringify(res);
     if (!force && key === lastSelectionKey) return;
     lastSelectionKey = key;
-    state.selection = res.data;
     const d = res.data;
-    ui.status.textContent =
-      `${d.clipCount} clip${d.clipCount === 1 ? "" : "s"} selected · ` +
-      `${d.spanSeconds.toFixed(2)}s span`;
     renderTracks(d.tracks);
-    if (!applyInFlight) ui.apply.disabled = false;
+    if (!d.hasSelection) {
+      setStatus("No clip selected", "idle");
+      return;
+    }
+    setStatus(
+      `${d.clipCount} clip${d.clipCount === 1 ? "" : "s"} · ${d.spanSeconds.toFixed(2)}s`,
+      "ready"
+    );
   });
 }
 
-function startSelectionPolling() {
-  setInterval(() => {
-    // Never rebuild the dropdown out from under an open picker, and stay
-    // quiet while a zoom is being written.
-    if (document.activeElement === ui.track) return;
-    if (applyInFlight) return;
-    refreshSelection(false);
-  }, 800);
+function setStatus(text, kind) {
+  ui.status.textContent = text;
+  ui.status.className = "status " + (kind || "");
 }
 
-ui.refresh.addEventListener("click", () => refreshSelection(true));
+const POLL_MS = 400;
+const IDLE_AFTER_MS = 20000;
+let lastActivity = Date.now();
+
+function startSelectionPolling() {
+  for (const evt of ["mousemove", "mousedown", "keydown"]) {
+    document.addEventListener(evt, () => { lastActivity = Date.now(); }, true);
+  }
+  let tick = 0;
+  setInterval(() => {
+    // Never rebuild the dropdown out from under an open picker, and stay quiet
+    // while a zoom is being written.
+    if (applyInFlight || document.activeElement === ui.track) return;
+    tick++;
+    // Polling costs host-thread time during playback, so an untouched panel
+    // backs off to a quarter of the rate instead of hammering the sequence.
+    if (Date.now() - lastActivity > IDLE_AFTER_MS && tick % 4 !== 0) return;
+    refreshSelection(false);
+  }, POLL_MS);
+}
+
+// --- apply ------------------------------------------------------------------
+
+let lastApplied = null; // { trackIndex, startTicks, label } for undo
+
+function setUndoState() {
+  ui.undo.disabled = !lastApplied;
+  ui.undo.title = lastApplied
+    ? `Remove the ${lastApplied.label} you just applied`
+    : "Nothing to undo yet";
+}
+
+function applySpec(spec, button, label) {
+  if (applyInFlight) return;
+  if (!spec) {
+    showBanner("Pick a zoom amount first.");
+    customUI.expand();
+    return;
+  }
+  // A style can outlive the curve it names. Baking linear instead would be a
+  // silently different move than the one on the button.
+  if (spec.curveId !== "linear" && !curveUI.paramsFor(spec.curveId)) {
+    showBanner(`"${label}" uses a curve that was deleted — re-save the style.`);
+    return;
+  }
+
+  applyInFlight = true;
+  setStatus("Applying…", "busy");
+  document.body.classList.add("busy");
+
+  const fail = (message) => {
+    applyInFlight = false;
+    document.body.classList.remove("busy");
+    stylesUI.flash(button, false);
+    showBanner(message);
+    refreshSelection(true);
+  };
+
+  // Read the selection immediately before writing rather than trusting the
+  // last poll: that closes the window where clicking a style right after
+  // clicking a clip applied to the previous one (or refused outright).
+  callHost("getSelectionInfo", {}, (res) => {
+    if (!res.ok) return fail(res.error);
+    const sel = res.data;
+    if (!sel.hasSelection) return fail("Select a clip in the timeline first.");
+
+    // Anything that isn't an explicit track index means Auto. Number("") is 0,
+    // so a not-yet-populated dropdown would otherwise silently target V1.
+    const raw = ui.track.value;
+    const trackValue = raw === "" || raw === "auto" ? "auto" : Number(raw);
+    if (trackValue !== "auto" && !Number.isInteger(trackValue)) {
+      return fail("Target track is invalid — pick a track, or leave it on Auto.");
+    }
+    callHost("applyZoom", {
+      trackIndex: trackValue,
+      type: spec.type,
+      scale: spec.scale,
+      anchor: anchorPicker.get(),
+      spanStartTicks: sel.spanStartTicks,
+      spanEndTicks: sel.spanEndTicks,
+      curveLUT: curveUI.lutFor(spec.curveId),
+      range: spec.range,
+      motionBlur: { enabled: spec.blur, shutterAngle: customUI.shutterAngle() },
+    }, (result) => {
+      applyInFlight = false;
+      document.body.classList.remove("busy");
+      refreshSelection(true);
+      if (!result.ok) {
+        stylesUI.flash(button, false);
+        showBanner(result.error);
+        return;
+      }
+      const d = result.data;
+      lastApplied = { trackIndex: d.trackIndex, startTicks: d.startTicks, label };
+      setUndoState();
+      stylesUI.flash(button, true);
+      const note = [
+        d.trackWasCreated ? "new track" : null,
+        d.warning || null,
+      ].filter(Boolean).join(" · ");
+      showBanner(
+        `${label} on ${d.track} (${d.spanSeconds.toFixed(2)}s)` +
+        (note ? ` — ${note}` : ""),
+        true
+      );
+    });
+  });
+}
+
+function undoLast() {
+  if (!lastApplied || applyInFlight) return;
+  const target = lastApplied;
+  applyInFlight = true;
+  setStatus("Undoing…", "busy");
+  callHost("removeZoom", {
+    trackIndex: target.trackIndex,
+    startTicks: target.startTicks,
+  }, (res) => {
+    applyInFlight = false;
+    refreshSelection(true);
+    if (!res.ok) {
+      showBanner(res.error);
+      return;
+    }
+    // One level only: after the layer is gone there is nothing recorded to
+    // remove, and guessing at an older zoom would delete the wrong thing.
+    lastApplied = null;
+    setUndoState();
+    showBanner(`Removed ${target.label} from ${res.data.track}.`, true);
+  });
+}
+
+// --- wiring -----------------------------------------------------------------
+
+const autoZoom = {
+  showBanner,
+  applyStyle(style, button) {
+    applySpec(style, button, style.label);
+  },
+};
+
+ui.status.addEventListener("click", () => refreshSelection(true));
+ui.track.addEventListener("change", () => localStorage.setItem(TRACK_KEY, ui.track.value));
+ui.undo.addEventListener("click", undoLast);
+
+ui.apply.addEventListener("click", () => {
+  applySpec(customUI.spec(), ui.apply, "Custom zoom");
+});
+
+document.getElementById("btn-save-style").addEventListener("click", () => {
+  const spec = customUI.spec();
+  if (!spec) {
+    showBanner("Pick a zoom amount first.");
+    return;
+  }
+  try {
+    // Name it after the two things the meta line doesn't already say - the
+    // curve and the amount - so the button isn't captioned twice.
+    const added = stylesUI.addFromSpec(
+      spec,
+      `${curveUI.labelFor(spec.curveId)} ${spec.scale}%`
+    );
+    showBanner(`Saved "${added.label}" to your styles.`, true);
+  } catch (e) {
+    showBanner(e.message);
+  }
+});
+
+let settingsOpen = false;
+document.getElementById("btn-settings").addEventListener("click", () => {
+  settingsOpen = !settingsOpen;
+  document.getElementById("settings").classList.toggle("hidden", !settingsOpen);
+  stylesUI.setEditing(settingsOpen);
+  customUI.setEditing(settingsOpen);
+});
 
 document.getElementById("btn-grab").addEventListener("click", () => {
   callHost("exportFrame", {}, (res) => {
@@ -188,84 +304,20 @@ document.getElementById("btn-grab").addEventListener("click", () => {
   });
 });
 
-for (const btn of document.querySelectorAll("#zoom-type button")) {
-  btn.addEventListener("click", () => {
-    state.zoomType = btn.dataset.type;
-    for (const b of document.querySelectorAll("#zoom-type button")) {
-      b.classList.toggle("active", b === btn);
-    }
-  });
-}
+// No keyboard shortcuts here on purpose: Premiere hands CEP panels no key
+// events at all unless the panel registers OS virtual key codes up front, so a
+// plain keydown listener would be a shortcut hint that never fires.
 
-ui.apply.addEventListener("click", () => {
-  if (!state.selection) {
-    showBanner("Select clips in the timeline, then hit Refresh.");
-    return;
-  }
-  const preset = state.presets.find((p) => p.id === state.selectedPresetId);
-  if (!preset) {
-    showBanner("Pick a zoom amount first.");
-    return;
-  }
-  ui.apply.disabled = true;
-  applyInFlight = true;
-  // Polling is suspended while applying, so own the status line: baked
-  // curves write many keyframes and must not look like a frozen panel.
-  ui.status.textContent = "Applying zoom…";
-  callHost("applyZoom", {
-    trackIndex: Number(ui.track.value),
-    type: state.zoomType,
-    scale: preset.scale,
-    anchor: anchorPicker.get(),
-    spanStartTicks: state.selection.spanStartTicks,
-    spanEndTicks: state.selection.spanEndTicks,
-    curveLUT: curveUI.getLUT(),
-    motionBlur: {
-      enabled: blurBox.checked,
-      shutterAngle: Number(shutterInput.value) || 180,
-    },
-  }, (res) => {
-    applyInFlight = false;
-    ui.apply.disabled = false;
-    refreshSelection(true); // repaint the status line we took over above
-    if (!res.ok) {
-      showBanner(res.error);
-      return;
-    }
-    const d = res.data;
-    const label = d.type === "static" ? `static ${d.scale}%`
-      : d.type === "in" ? `zoom in to ${d.scale}%`
-      : `zoom out from ${d.scale}%`;
-    const note = d.warning ? ` ${d.warning}` : "";
-    showBanner(`Applied ${label} on ${d.track} (${d.spanSeconds.toFixed(2)}s).${note}`, true);
-  });
-});
+ui.track.appendChild(autoOption());
+ui.track.value = localStorage.getItem(TRACK_KEY) || "auto";
 
-document.getElementById("btn-settings").addEventListener("click", () => {
-  document.getElementById("preset-editor").classList.toggle("hidden");
-  renderPresets();
-});
-
-document.getElementById("btn-add-preset").addEventListener("click", () => {
-  const input = document.getElementById("new-preset");
-  try {
-    state.presets = presetStore.addPreset(state.presets, Number(input.value));
-    savePresets();
-    input.value = "";
-    renderPresets();
-  } catch (e) {
-    showBanner(e.message);
-  }
-});
-
-state.presets = loadPresets();
-state.selectedPresetId = state.presets[1] ? state.presets[1].id : state.presets[0]?.id ?? null;
-renderPresets();
 curveUI.init();
+customUI.init();
+stylesUI.init();
+setUndoState();
 
 loadHost(() => {
-  ui.status.textContent = "Connected. Select clips in the timeline.";
-  ui.apply.disabled = true;
+  setStatus("Connected", "idle");
   refreshSelection(true);
   startSelectionPolling();
 });
