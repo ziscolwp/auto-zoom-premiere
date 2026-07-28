@@ -247,10 +247,13 @@ const curveUI = (() => {
       return selectedId;
     },
     // Shared with the style grid so both draw the same shape the same way.
-    drawInto(canvas, params, isActive) {
+    // `color` lets a caller tint the stroke (style tiles colour it by direction);
+    // without it the chip's own active/inactive blue-grey is used.
+    drawInto(canvas, params, isActive, color) {
       const ctx = canvas.getContext("2d");
       ctx.clearRect(0, 0, canvas.width, canvas.height);
-      drawCurve(ctx, canvas.width, canvas.height, 5, params, isActive ? "#7db8f0" : "#8a8a8a");
+      const stroke = color || (isActive ? "#7db8f0" : "#8a8a8a");
+      drawCurve(ctx, canvas.width, canvas.height, 5, params, stroke);
     },
     onChange(fn) {
       listeners.push(fn);

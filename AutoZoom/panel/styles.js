@@ -34,7 +34,9 @@ const stylesUI = (() => {
     els.grid.innerHTML = "";
     styles.forEach((style, i) => {
       const btn = document.createElement("button");
-      btn.className = "style";
+      // Direction is carried by colour - green in, red out, grey static - so the
+      // right tile can be found by hue before the label is even read.
+      btn.className = `style type-${style.type}`;
       btn.dataset.id = style.id;
       // The curve is the part you can't put into words, so it's drawn; the
       // rest is short enough to read at a glance while scrubbing.
@@ -79,7 +81,10 @@ const stylesUI = (() => {
       }
 
       els.grid.appendChild(btn);
-      curveUI.drawInto(thumb, params || [1 / 3, 1 / 3, 2 / 3, 2 / 3], !missing);
+      // Read after appending: the tint lives in style.css, so the curve picks up
+      // whatever hue the tile's type class resolved to.
+      const ink = getComputedStyle(btn).getPropertyValue("--tile-ink").trim();
+      curveUI.drawInto(thumb, params || [1 / 3, 1 / 3, 2 / 3, 2 / 3], !missing, missing ? null : ink);
     });
 
     if (styles.length === 0) {
