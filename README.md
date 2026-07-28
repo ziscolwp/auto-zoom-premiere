@@ -40,6 +40,10 @@ adjustment layer found is used, so keep only one that matches your sequence.
    an amount, a curve, motion blur and a range, so one click applies the
    finished zoom. **Undo** removes the zoom you just applied.
 
+Styles are colour-coded by direction — **green zooms in, red zooms out, grey
+holds still** — so the tile you want is findable by colour without reading it.
+Styles you save yourself pick up the colour of whichever direction they use.
+
 **Track** defaults to **Auto**, which puts the adjustment layer on the lowest
 free track above the selected footage — adding a video track if every track
 above it is busy. Pick an explicit track only when you want to override that.
